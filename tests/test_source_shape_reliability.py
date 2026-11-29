@@ -80,6 +80,43 @@ class ShapeReliabilityTests(unittest.TestCase):
         self.assertGreaterEqual(diag["alpha_l1_shift"], 0.0)
         self.assertEqual(bank.state_dict()["centers"].shape, (4, 12))
 
+    def test_pattern_risk_contrast_and_uniform_identity(self):
+        # Existing source-only bank; no new training component.
+        bank = SharedTrafficPatternValueBank(patterns=4, topk=1)
+        queries = extract_shape_query(make_histories())
+        bank.observe(queries)
+        bank.fit()
+        centers = bank.centers.clone()
+        shape = (3, 4)
+        bank.city_values["flat"] = {
+            "mean": torch.full(shape, .20),
+            "var": torch.zeros(shape),
+            "support": torch.full(shape, 100.),
+        }
+        flat, _ = bank.reliability(centers, "flat")
+        confidence = 100. / (100. + bank.confidence_count)
+        old_score = bank.prior * (1. - confidence) + confidence * torch.exp(
+            torch.tensor(-.20 / bank.risk_temperature)
+        )
+        self.assertTrue(torch.allclose(flat, torch.full_like(flat, old_score), atol=1e-6))
+
+        pattern_errors = torch.tensor([.10, .15, .35, .45])
+        bank.city_values["varied"] = {
+            "mean": pattern_errors.repeat(3, 1),
+            "var": torch.zeros(shape),
+            "support": torch.full(shape, 100.),
+        }
+        reliability, _ = bank.reliability(centers, "varied")
+        self.assertGreater(float(reliability[0]), float(reliability[3]))
+        # Verify that the adjusted Value readout differentiates patterns
+        # more sharply than the original fixed-temperature exp(-error).
+        original = bank.prior * (1. - confidence) + confidence * torch.exp(-pattern_errors)
+        self.assertGreater(
+            float(reliability.max() - reliability.min()),
+            float(original.max() - original.min()),
+        )
+        self.assertTrue(torch.isfinite(reliability).all())
+
     def test_city_values_remain_separate(self):
         bank = SharedTrafficPatternValueBank(patterns=4)
         queries = extract_shape_query(make_histories())
