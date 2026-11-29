@@ -26,9 +26,9 @@ from iTransformer.iTransformer_new import Model as iTransformer
 
 from DA_tools import *
 from transfer_utility import VARIANTS, compute_weights
-from shared_pattern_value_ot import (
-    SharedTrafficPatternValueBank, extract_pattern_response,
-    build_pattern_value_ot,
+from source_shape_reliability import (
+    SharedTrafficPatternValueBank, extract_shape_query,
+    normalized_source_error, build_source_reliability_mass,
 )
 from f2_four_extensions import METHODS as F2_METHODS, compute_f2_extension
 from f2_gradient_utility_audit import (probe_window_masks, audit_f2_source_utility)
@@ -282,15 +282,16 @@ class STRep(nn.Module):
         ):
             raise ValueError("F2 extensions need gradient F2, no P1-P4, feedback g0")
         self.f2_state = {}
-        # SPV-OT is one compact add-on directly on original F2.
-        # It uses ONE shared source-trained pattern Key/Value bank across cities.
+        # Source-only shape reliability memory. The learned Keys encode history
+        # shape/differences; Value moments track source forecast errors.
+        # It only reweights F2's source marginal, never target beta/cost.
         self.spv_cost_strength = float(os.environ.get(
             "PMME_SPV_COST_STRENGTH", "0.0"
         ))
         self.spv_mass_strength = float(os.environ.get(
             "PMME_SPV_MASS_STRENGTH", "0.0"
         ))
-        self.spv_patterns = int(os.environ.get("PMME_SPV_PATTERNS", "32"))
+        self.spv_patterns = int(os.environ.get("PMME_SPV_PATTERNS", "16"))
         self.spv_temperature = float(os.environ.get(
             "PMME_SPV_TEMPERATURE", "0.75"
         ))
@@ -309,9 +310,12 @@ class STRep(nn.Module):
         self.spv_log_interval = int(os.environ.get(
             "PMME_SPV_LOG_INTERVAL", "25"
         ))
-        self.spv_enabled = (
-            self.spv_cost_strength > 0 or self.spv_mass_strength > 0
-        )
+        self.spv_enabled = self.spv_mass_strength > 0
+        if self.spv_cost_strength != 0:
+            raise ValueError(
+                "Source-only shape memory does not change OT pairwise cost; "
+                "PMME_SPV_COST_STRENGTH must be zero"
+            )
         if (not math.isfinite(self.spv_cost_strength) or
                 not 0 <= self.spv_cost_strength <= 1 or
                 not math.isfinite(self.spv_mass_strength) or
@@ -332,7 +336,7 @@ class STRep(nn.Module):
                 self.feedback_mode != "g0" or
                 self.DA != "OT"):
             raise ValueError(
-                "SPV-OT is an isolated add-on to original F2 only: "
+                "Source-only shape reliability requires original F2: "
                 "gradient/F2/original/g0/OT are required"
             )
         self.spv_bank = (
@@ -341,6 +345,8 @@ class STRep(nn.Module):
         )
         print(
             "PMME_SPV_CONFIG",
+            "source_only", True,
+            "key_type", "history_shape_and_difference",
             "cost_strength", self.spv_cost_strength,
             "mass_strength", self.spv_mass_strength,
             "patterns", self.spv_patterns,
@@ -448,19 +454,17 @@ class STRep(nn.Module):
             batch_size, node_num, seq_len, _ = data[i].x.shape
             
             out, y, rep, y_unscale, normed_memory = self.model(data[i], stage='train')
-            if self.spv_enabled and need_transfer:
-                # Keep detached training-support forecasts for this epoch only.
+            if self.spv_enabled and need_transfer and i > 0:
+                # Source-only error feedback; never keep target predictions
+                # or labels in the shape reliability module.
                 spv_predictions.append((out.detach(), y.detach()))
             elif (self.spv_enabled and i > 0 and
                   epoch < self.DAepoch_args and
                   epoch % self.spv_bank_interval == 0):
-                # Shared Keys are fitted exclusively from source-city train data.
-                source_response, _, _ = extract_pattern_response(
-                    out.detach(), y.detach(), data[i].x,
-                    data[i].means, data[i].stds
-                )
+                # Keys are learned from source histories, NOT future labels.
+                source_query = extract_shape_query(data[i].x)
                 self.spv_bank.observe(
-                    source_response, max_per_city=self.spv_bank_per_city
+                    source_query, max_per_city=self.spv_bank_per_city
                 )
             
             if epoch%25==0:
@@ -529,22 +533,16 @@ class STRep(nn.Module):
         self._capture_transfer = False
         self._capture_feedback = False
         if self.spv_enabled and need_transfer and not self.spv_bank.fitted:
-            if len(spv_predictions) != len(data):
+            if len(spv_predictions) != len(data) - 1:
                 raise RuntimeError(
-                    "SPV needs one detached training forecast per source/target city"
+                    "Shape memory needs source-only detached forecasts"
                 )
-            # Fallback for DAepoch=0 or runs with no pre-OT snapshots.
+            # Fallback for DAepoch=0 or no pre-OT snapshots.
             if not self.spv_bank._snapshots:
                 for source_id in range(1, len(data)):
-                    response, _, _ = extract_pattern_response(
-                        spv_predictions[source_id][0],
-                        spv_predictions[source_id][1],
-                        data[source_id].x,
-                        data[source_id].means,
-                        data[source_id].stds
-                    )
+                    source_query = extract_shape_query(data[source_id].x)
                     self.spv_bank.observe(
-                        response, max_per_city=self.spv_bank_per_city
+                        source_query, max_per_city=self.spv_bank_per_city
                     )
             bank_stats = self.spv_bank.fit()
             os.makedirs(str(self.args.save_dir), exist_ok=True)
@@ -900,72 +898,35 @@ class STRep(nn.Module):
                     elif (ratio1>0.00 and ratio2>0.00):
                         ot_operator = criterion
                         if self.spv_enabled:
-                            if len(spv_predictions) != len(data):
+                            if len(spv_predictions) != len(rep_source):
                                 raise RuntimeError(
-                                    "SPV predictions are incomplete for this F2 update"
+                                    "Shape memory requires one forecast for every source city"
                                 )
-                            spv_target_split = [
-                                15, 15, spv_predictions[0][0].shape[0] - 30
-                            ]
-                            target_spv_prediction = torch.split(
-                                spv_predictions[0][0], spv_target_split, dim=0
-                            )[target_group]
-                            target_spv_truth = torch.split(
-                                spv_predictions[0][1], spv_target_split, dim=0
-                            )[target_group]
-                            target_spv_history = torch.split(
-                                data[0].x, spv_target_split, dim=0
-                            )[target_group]
-                            source_spv_prediction = spv_predictions[index + 1][0]
-                            source_spv_truth = spv_predictions[index + 1][1]
-
-                            source_response, source_skill, _ = extract_pattern_response(
-                                source_spv_prediction, source_spv_truth,
-                                data[index + 1].x,
-                                data[index + 1].means, data[index + 1].stds
+                            source_pred, source_truth = spv_predictions[index]
+                            source_query = extract_shape_query(
+                                data[index + 1].x, points=self.spv_bank.points
                             )
-                            target_response, _, target_need = extract_pattern_response(
-                                target_spv_prediction, target_spv_truth,
-                                target_spv_history,
-                                data[0].means, data[0].stds
+                            source_errors = normalized_source_error(
+                                source_pred, source_truth,
+                                data[index + 1].stds
                             )
-                            spv_cost, alpha, spv_stats, spv_record = (
-                                build_pattern_value_ot(
-                                    x=x, y=y,
-                                    source_response=source_response,
-                                    source_skill=source_skill,
-                                    target_response=target_response,
-                                    target_need=target_need,
+                            alpha, spv_stats, spv_record = (
+                                build_source_reliability_mass(
                                     alpha=alpha,
+                                    source_query=source_query,
+                                    source_errors=source_errors,
+                                    source_city=str(data[index + 1].data_name),
                                     bank=self.spv_bank,
                                     temperature=self.spv_temperature,
                                     mass_strength=self.spv_mass_strength,
-                                    cost_strength=self.spv_cost_strength,
-                                    block_size=self.spv_block_size,
-                                    diagnostics=(
-                                        epoch == self.DAepoch_args or
-                                        (epoch - self.DAepoch_args) %
-                                        self.spv_log_interval == 0
-                                    )
                                 )
                             )
-                            spv_record["summary"].update({
-                                "epoch": int(epoch),
-                                "city": str(data[index + 1].data_name),
-                                "target_group": int(target_group),
-                            })
                             spv_feedback.append(spv_record)
-                            if spv_cost is not None:
-                                ot_operator = SamplesLoss(
-                                    loss="sinkhorn", p=1, backend="tensorized",
-                                    debias=False, blur=0.001, cost=spv_cost
-                                )
                             if (epoch == self.DAepoch_args or
                                     (epoch - self.DAepoch_args) %
                                     self.spv_log_interval == 0):
                                 spv_stats.update({
                                     "epoch": int(epoch),
-                                    "city": str(data[index + 1].data_name),
                                     "target_group": int(target_group),
                                     "f2_beta_unchanged": True,
                                 })
