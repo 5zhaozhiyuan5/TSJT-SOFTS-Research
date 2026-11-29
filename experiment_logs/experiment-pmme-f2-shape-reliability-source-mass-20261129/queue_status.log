@@ -1,0 +1,11 @@
+[QUEUE START] branch=experiment/pmme-f2-shape-reliability-source-mass-20261129 commit=b23b712b1f8d4f2742a391b9c4a6f41421b710a3 env=/root/miniconda3/envs/pmme/bin/python
+[RUN 1/2] source mass 0.35 seed1
+[START] F2 + Source-Only Shape Reliability; seed=1
+[DONE] F2 + Source-Only Shape Reliability; official Stage-II retained.
+Log: /home/zhaozhiyuan/experiment-pmme-f2-shape-reliability-source-mass-20261129/source/experiments/f2-shape-reliability-source-mass-devicefix/seed1/train.out
+[RUN 1/2 DONE]
+[RUN 2/2] F2-only control mass 0 seed1
+[START] F2 + Source-Only Shape Reliability; seed=1
+[DONE] F2 + Source-Only Shape Reliability; official Stage-II retained.
+Log: /home/zhaozhiyuan/experiment-pmme-f2-shape-reliability-source-mass-20261129/source/experiments/f2-shape-only-control-devicefix/seed1/train.out
+[QUEUE DONE] both seed1 runs completed
