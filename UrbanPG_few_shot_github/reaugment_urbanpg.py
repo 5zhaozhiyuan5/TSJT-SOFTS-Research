@@ -91,7 +91,11 @@ class PromptGainFeedback:
         self.model.eval()
         self.params = [p for p in self.model.parameters() if p.requires_grad]
         self.rate = learning_rate
-        self.query = tuple(v[:batch_size].to(device) for v in query)
+        # Spread feedback samples across the whole held-out time block; avoid
+        # evaluating only near-duplicate adjacent sliding windows.
+        qidx = torch.linspace(0, query[0].shape[0] - 1,
+                              steps=min(batch_size, query[0].shape[0])).long()
+        self.query = tuple(v[qidx].to(device) for v in query)
         optimizer = torch.optim.Adam(self.params, lr=learning_rate)
         torch.manual_seed(seed)
         count = support[0].shape[0]
