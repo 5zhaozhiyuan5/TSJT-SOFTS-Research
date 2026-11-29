@@ -1,0 +1,6 @@
+# Generated artifacts from UrbanPG / ReAugment experiments.
+reaugment_runs/
+reaugment_assets/
+__pycache__/
+*.pyc
+.pytest_cache/
