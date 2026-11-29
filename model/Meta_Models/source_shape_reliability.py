@@ -292,6 +292,10 @@ def build_source_reliability_mass(alpha, source_query, source_errors, source_cit
         raise ValueError("Nonfinite reliability gate inputs")
     if bool((alpha < 0).any()) or not torch.isclose(alpha.sum(), alpha.new_tensor(1), atol=1e-5):
         raise ValueError("F2 alpha must be a normalized nonnegative marginal")
+    # F2 alpha and the reliability lookup must share a device. Dataset
+    # batches may leave source histories/errors on CPU while OT alpha is on CUDA.
+    source_query = source_query.to(device=alpha.device)
+    source_errors = source_errors.to(device=alpha.device)
     r, a = bank.reliability(source_query, city=source_city, temperature=temperature)
     gate = minimum_gate + (1 - minimum_gate) * r
     multiplier = (1 - mass_strength) + mass_strength * gate
