@@ -178,9 +178,19 @@ def append_reaugment_training_samples(original_loader, payload_path, nodes, seq_
     """Load generated TRAIN samples; never modify validation/test datasets."""
     if not 0 <= args.aug_weight <= 1:
         raise ValueError("--aug_weight must be between 0 and 1")
+    if args.aug_weight == 0:
+        print("[ReAugment] aug_weight=0: synthetic data disabled (official training).")
+        return original_loader
     payload = torch.load(payload_path, map_location="cpu", weights_only=True)
     if not isinstance(payload, dict) or "x" not in payload or "y" not in payload:
         raise ValueError("ReAugment artifact must contain 'x' and 'y' tensors.")
+    source_meta = payload.get("meta", {})
+    if source_meta.get("train_only") is not True:
+        raise ValueError("Augmentation artifact must declare TRAIN-only provenance.")
+    source_name = os.path.basename(os.path.normpath(source_meta.get("data_dir", "")))
+    target_name = os.path.basename(os.path.normpath(args.data))
+    if source_name != target_name:
+        raise ValueError(f"Synthetic city {source_name} does not match target {target_name}.")
     x, y = payload["x"], payload["y"]
     if x.ndim != 4 or tuple(x.shape[1:]) != (seq_len, nodes, 3):
         raise ValueError(f"Generated x has wrong shape: {tuple(x.shape)}")
