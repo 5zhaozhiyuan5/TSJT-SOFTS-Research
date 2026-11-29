@@ -219,12 +219,21 @@ class SharedTrafficPatternValueBank:
                 new_mu = (1 - momentum) * old_mu + momentum * obs_mu
                 new_second = ((1 - momentum) * (old_var + old_mu.square()) +
                               momentum * (obs_var + obs_mu.square()))
-                state["mean"] = torch.where(active, new_mu, old_mu)
-                state["var"] = torch.where(active,
-                    (new_second - new_mu.square()).clamp_min(0), old_var)
-                state["support"] = torch.where(active,
-                    (1 - momentum) * state["support"] + momentum * obs_support,
-                    state["support"])
+                # A formerly unseen pattern receives its first observed
+                # moments directly. Otherwise EMA from an all-zero placeholder
+                # would underestimate its error and inflate reliability.
+                newly_active = active & (state["support"] <= 1e-8)
+                state["mean"] = torch.where(
+                    newly_active, obs_mu, torch.where(active, new_mu, old_mu))
+                state["var"] = torch.where(
+                    newly_active, obs_var,
+                    torch.where(active,
+                        (new_second - new_mu.square()).clamp_min(0), old_var))
+                state["support"] = torch.where(
+                    newly_active, obs_support,
+                    torch.where(active,
+                        (1 - momentum) * state["support"] + momentum * obs_support,
+                        state["support"]))
             summaries.append({
                 "city": city, "active_patterns": int(active[0].sum()),
                 "error_mean": float(obs_mu[active].mean()) if bool(active.any()) else None,
