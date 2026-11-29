@@ -1,0 +1,277 @@
+"""UrbanPG target-domain bridge for the official ReAugment (ICML 2026).
+
+Preserves the vendored Model Zoo / VMAE / GRPO code. Only TRAIN windows are
+used to learn augmentation; the feedback query is a blocked, embargoed portion
+of those TRAIN windows. No validation/test labels enter the generator.
+"""
+import argparse
+import json
+import math
+import os
+import pickle
+import sys
+from pathlib import Path
+
+import numpy as np
+import torch
+from torch.utils.data import TensorDataset
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE / "third_party" / "ReAugment"))
+
+from reaugment.pipeline import DatasetPreset, ReAugmentConfig, ReAugmentPipeline
+from model_fine import UrbanPG
+from model_pre import UrbanPG as PretrainUrbanPG
+
+
+def clock_features(raw_clock):
+    """[T,2] (time-of-day fraction, weekday 0..6) -> timeF covariates [T,5]."""
+    tod = raw_clock[:, 0].float().clamp(0.0, 1.0 - 1e-7)
+    dow = raw_clock[:, 1].float().clamp(0.0, 6.0)
+    return torch.stack((
+        tod, dow / 6.0, torch.sin(2 * math.pi * tod),
+        torch.cos(2 * math.pi * tod), torch.cos(2 * math.pi * dow / 7.0)
+    ), dim=-1)
+
+
+def urbanpg_inputs(flow, xmark):
+    """Reconstruct original UrbanPG [B,12,N,3] input without synthesizing a clock."""
+    b, length, nodes = flow.shape
+    tod = xmark[:, :, 0:1].expand(b, length, nodes)
+    dow = (xmark[:, :, 1:2] * 6.0).round().clamp(0, 6).expand(b, length, nodes)
+    return torch.stack((flow, tod, dow), dim=-1)
+
+
+def load_window_tensors(data_dir, seq_len, pred_len):
+    data_dir = Path(data_dir)
+    with (data_dir / f"data_in_{seq_len}_out_{pred_len}.pkl").open("rb") as f:
+        data = pickle.load(f)["processed_data"]
+    with (data_dir / f"index_in_{seq_len}_out_{pred_len}.pkl").open("rb") as f:
+        indices = pickle.load(f)["train"]
+    data = torch.as_tensor(np.asarray(data), dtype=torch.float32)
+    if data.ndim != 3 or data.shape[-1] != 3:
+        raise ValueError("Expected [time, nodes, 3]: flow, normalized TOD, weekday.")
+    if not indices:
+        raise ValueError("Empty target TRAIN split.")
+    xlist, ylist, xmlist, ymlist = [], [], [], []
+    for start, end, label_end in indices:
+        if end - start != seq_len or label_end - end != pred_len:
+            raise ValueError("Unexpected UrbanPG window length.")
+        history, future = data[start:end], data[end:label_end]
+        clock_x = history[:, 0, 1:3]
+        clock_y = future[:, 0, 1:3]
+        xlist.append(history[:, :, 0])
+        # ReAugment expects label_len previous flow samples + prediction horizon.
+        ylist.append(torch.cat((history[:, :, 0], future[:, :, 0]), dim=0))
+        xmlist.append(clock_features(clock_x))
+        ymlist.append(clock_features(torch.cat((clock_x, clock_y), dim=0)))
+    return tuple(torch.stack(items) for items in (xlist, ylist, xmlist, ymlist))
+
+
+class PromptGainFeedback:
+    """Evaluate one virtual Prompt-only update on held-out TRAIN windows.
+
+    This is an adaptation-specific reward, not part of official ReAugment.
+    Only the target city's newly initialized private Prompt is updated.
+    """
+    def __init__(self, pretrained_path, device, support, query, channels=256,
+                 learning_rate=1e-3, warmup_steps=8, batch_size=8, seed=2026):
+        if not pretrained_path or not Path(pretrained_path).is_file():
+            raise FileNotFoundError("Prompt-gain feedback needs --pretrained_weights_path.")
+        torch.manual_seed(seed)
+        self.device = device
+        self.horizon = 12
+        nodes = support[0].shape[-1]
+        shared = PretrainUrbanPG(device, 3, channels, 12, 12).to(device)
+        checkpoint = torch.load(pretrained_path, map_location=device, weights_only=True)
+        shared.load_state_dict(checkpoint, strict=False)
+        for p in shared.parameters():
+            p.requires_grad_(False)
+        self.model = UrbanPG(device, 3, channels, nodes, 12, 12, 0.1, shared).to(device)
+        self.model.eval()
+        self.params = [p for p in self.model.parameters() if p.requires_grad]
+        self.rate = learning_rate
+        self.query = tuple(v[:batch_size].to(device) for v in query)
+        optimizer = torch.optim.Adam(self.params, lr=learning_rate)
+        torch.manual_seed(seed)
+        count = support[0].shape[0]
+        if count < 1:
+            raise ValueError("Prompt feedback needs nonempty support.")
+        for step in range(warmup_steps):
+            ix = torch.randint(0, count, (min(batch_size, count),))
+            x, y, xm = (support[0][ix].to(device), support[1][ix].to(device),
+                        support[2][ix].to(device))
+            optimizer.zero_grad()
+            loss = self._loss(x, y, xm)
+            loss.backward()
+            optimizer.step()
+        self.model.eval()
+
+    def _loss(self, x, y, x_mark):
+        pred = self.model(urbanpg_inputs(x, x_mark), training=False).squeeze(-1)
+        return (pred - y[:, -self.horizon:, :]).abs().mean()
+
+    def score(self, x_hat, y_hat, x_mark):
+        """Scaled, clipped relative query MAE gain from ONE synthetic SGD step."""
+        with torch.no_grad():
+            baseline = self._loss(self.query[0], self.query[1], self.query[2]).item()
+        backup = [p.detach().clone() for p in self.params]
+        try:
+            loss = self._loss(x_hat, y_hat, x_mark)
+            grads = torch.autograd.grad(loss, self.params, allow_unused=True)
+            with torch.no_grad():
+                for p, grad in zip(self.params, grads):
+                    if grad is not None:
+                        p.add_(grad, alpha=-self.rate)
+                after = self._loss(self.query[0], self.query[1],
+                                   self.query[2]).item()
+        finally:
+            with torch.no_grad():
+                for p, orig in zip(self.params, backup):
+                    p.copy_(orig)
+        return float(np.clip(10.0 * (baseline - after) / (baseline + 1e-8), -1, 1))
+
+
+class UrbanPGReAugment(ReAugmentPipeline):
+    def __init__(self, config, preset, data_dir, holdout_fraction, gain_weight,
+                 pretrained_path, gain_warmup_steps, gain_batch_size):
+        super().__init__(config, preset)
+        self.data_dir = data_dir
+        self.holdout_fraction = holdout_fraction
+        self.gain_weight = gain_weight
+        self.pretrained_path = pretrained_path
+        self.gain_warmup_steps = gain_warmup_steps
+        self.gain_batch_size = gain_batch_size
+        self.prompt_feedback = None
+        self.reward_calls = 0
+        self.feedback_query = None
+
+    def _load_standard_splits(self):
+        all_train = load_window_tensors(self.data_dir, self.cfg.seq_len, self.cfg.pred_len)
+        total = all_train[0].shape[0]
+        cut = int(total * (1 - self.holdout_fraction))
+        # Adjacent sliding windows share labels: embargo at the support/query boundary.
+        gap = self.cfg.seq_len + self.cfg.pred_len
+        support_end = cut - gap
+        if support_end < max(self.cfg.model_zoo_size * 4, self.cfg.zoo_batch_size * 2):
+            raise ValueError("Not enough TRAIN windows for blocked support/query; reduce batch size.")
+        if total - cut < 1:
+            raise ValueError("Not enough TRAIN windows for independent feedback query.")
+        self.fewshot_tensors = tuple(t[:support_end] for t in all_train)
+        self.feedback_query = tuple(t[cut:] for t in all_train)
+        self.fewshot_dataset = TensorDataset(*self.fewshot_tensors)
+        self.train_dataset = self.fewshot_dataset
+        self.val_dataset = TensorDataset(*self.feedback_query)
+        print(f"[split] support={support_end}, embargo={gap}, query={total-cut}, "
+              f"nodes={all_train[0].shape[-1]} (TRAIN only)")
+
+    def _zoo_variance_reward(self, generated_sequence, original_sequence,
+                             x_mark, y_mark, y_target):
+        base = super()._zoo_variance_reward(
+            generated_sequence, original_sequence, x_mark, y_mark, y_target)
+        if self.gain_weight <= 0:
+            return base
+        x_hat, y_hat, xm, _ = self._split_generated_pair(
+            generated_sequence, x_mark, y_mark, y_target)
+        gain = self.prompt_feedback.score(x_hat.detach(), y_hat.detach(), xm.detach())
+        self.reward_calls += 1
+        if self.reward_calls % 10 == 1:
+            print(f"[prompt-gain] reward_step={self.reward_calls} "
+                  f"gain={gain:.5f}, zoo_reward={base.mean().item():.5f}")
+        return base + self.gain_weight * gain
+
+    def generate(self, save_to):
+        self._load_standard_splits()
+        self._build_model_zoo()
+        self._identify_anchor_points()
+        vmae = self._train_vmae()
+        if self.gain_weight > 0:
+            self.prompt_feedback = PromptGainFeedback(
+                pretrained_path=self.pretrained_path, device=self.device,
+                support=self.fewshot_tensors, query=self.feedback_query,
+                warmup_steps=self.gain_warmup_steps,
+                batch_size=self.gain_batch_size, seed=self.cfg.seed)
+        vmae = self._grpo_finetune_prior(vmae)
+        generated_x, generated_y, generated_xmark, _ = self._generate_augmented_tensors(vmae)
+        # The official ReAugment generator outputs [B,L,N] flow. UrbanPG needs
+        # [B,L,N,3]: restore known clock covariates from the sampled anchors.
+        x_full = urbanpg_inputs(generated_x, generated_xmark)
+        y_future = generated_y[:, -self.cfg.pred_len:, :].unsqueeze(-1)
+        if not torch.isfinite(x_full).all() or not torch.isfinite(y_future).all():
+            raise ValueError("Generator produced NaN/Inf. Refusing to save synthetic labels.")
+        payload = {
+            "x": x_full.contiguous().cpu(),
+            "y": y_future.contiguous().cpu(),
+            "meta": {
+                "source": "ICML2026 ReAugment adapted for UrbanPG",
+                "train_only": True,
+                "query_embargo_windows": self.cfg.seq_len + self.cfg.pred_len,
+                "num_synthetic": int(x_full.shape[0]),
+                "num_support": int(self.fewshot_tensors[0].shape[0]),
+                "num_feedback_query": int(self.feedback_query[0].shape[0]),
+                "prompt_gain_weight": self.gain_weight,
+                "seed": self.cfg.seed,
+                "data_dir": str(self.data_dir),
+            },
+        }
+        save_to = Path(save_to)
+        save_to.parent.mkdir(parents=True, exist_ok=True)
+        torch.save(payload, save_to)
+        (save_to.with_suffix(".json")).write_text(
+            json.dumps(payload["meta"], ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"[saved] {save_to}: x={tuple(x_full.shape)} y={tuple(y_future.shape)}")
+        return payload
+
+
+def parse_args():
+    p = argparse.ArgumentParser("ReAugment + PromptGain for UrbanPG target-city fine-tuning")
+    p.add_argument("--data", required=True, help="UrbanPG target city dataset directory")
+    p.add_argument("--out", required=True, help="Save generated augmented_urbanpg.pt")
+    p.add_argument("--pretrained_weights_path", default=None)
+    p.add_argument("--device", default="cuda")
+    p.add_argument("--seed", type=int, default=2026)
+    p.add_argument("--input_len", type=int, default=12)
+    p.add_argument("--output_len", type=int, default=12)
+    p.add_argument("--work_dir", default="./reaugment_runs/urbanpg")
+    p.add_argument("--model_zoo_size", type=int, default=3)
+    p.add_argument("--zoo_epochs", type=int, default=5)
+    p.add_argument("--zoo_batch_size", type=int, default=16)
+    p.add_argument("--vmae_epochs", type=int, default=10)
+    p.add_argument("--vmae_batch_size", type=int, default=16)
+    p.add_argument("--grpo_epochs", type=int, default=5)
+    p.add_argument("--grpo_group_size", type=int, default=4)
+    p.add_argument("--augmentation_multiplier", type=float, default=2.0)
+    p.add_argument("--holdout_fraction", type=float, default=0.2)
+    p.add_argument("--gain_weight", type=float, default=0.2,
+                   help="Set 0 to run the original ReAugment reward (ablation).")
+    p.add_argument("--gain_warmup_steps", type=int, default=8)
+    p.add_argument("--gain_batch_size", type=int, default=8)
+    p.add_argument("--d_model", type=int, default=128)
+    p.add_argument("--n_heads", type=int, default=4)
+    p.add_argument("--num_workers", type=int, default=0)
+    return p.parse_args()
+
+
+if __name__ == "__main__":
+    args = parse_args()
+    if not 0 < args.holdout_fraction < 0.5:
+        raise ValueError("--holdout_fraction must be between 0 and 0.5")
+    if args.input_len != 12 or args.output_len != 12:
+        raise ValueError("Current UrbanPG bridge supports the official 12-to-12 setup.")
+    cfg = ReAugmentConfig(
+        seed=args.seed, device=args.device, work_dir=args.work_dir,
+        num_workers=args.num_workers, seq_len=args.input_len,
+        label_len=args.input_len, pred_len=args.output_len,
+        d_model=args.d_model, d_ff=args.d_model, n_heads=args.n_heads,
+        e_layers=2, zoo_lr=5e-4, zoo_batch_size=args.zoo_batch_size,
+        zoo_epochs=args.zoo_epochs, model_zoo_size=args.model_zoo_size,
+        vmae_lr=5e-4, vmae_batch_size=args.vmae_batch_size,
+        vmae_epochs=args.vmae_epochs, grpo_lr=1e-3,
+        grpo_epochs=args.grpo_epochs, grpo_group_size=args.grpo_group_size,
+        augmentation_multiplier=args.augmentation_multiplier,
+        augment_target=True, save_checkpoints=True)
+    preset = DatasetPreset("UrbanPG", "custom", str(args.data), "", "t")
+    runner = UrbanPGReAugment(
+        cfg, preset, args.data, args.holdout_fraction, args.gain_weight,
+        args.pretrained_weights_path, args.gain_warmup_steps, args.gain_batch_size)
+    runner.generate(args.out)
