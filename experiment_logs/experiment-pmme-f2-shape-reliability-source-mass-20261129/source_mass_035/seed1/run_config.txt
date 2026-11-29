@@ -1,0 +1,15 @@
+branch=experiment/pmme-f2-shape-reliability-source-mass-20261129
+commit=b23b712b1f8d4f2742a391b9c4a6f41421b710a3
+seed=1
+cost_strength=0
+mass_strength=0.35
+patterns=16
+temperature=0.75
+bank_interval=50
+bank_per_city=128
+value_ema=0.08
+block_size=128
+log_interval=25
+stage1_epochs=3000
+stage2_epochs=6000
+daepoch=1500
