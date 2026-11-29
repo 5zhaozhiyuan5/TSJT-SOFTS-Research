@@ -179,7 +179,23 @@ class SharedTrafficPatternValueBank:
         support = stats["support"].to(att.device)
         risk = mu + self.uncertainty * torch.sqrt(
             var.clamp_min(0) / support.clamp_min(1.0))
-        observed = torch.exp(-risk / self.risk_temperature).clamp(0, 1)
+        # Old exp(-risk) compressed typical normalized source errors
+        # (~0.1-0.3) into almost identical scores (~0.7-0.9).
+        # OT redistributes mass *within* each source city, so recover
+        # pattern-level contrast relative to that city's observed risks.
+        # Preserve the original absolute-error reliability as an anchor:
+        # identical-risk patterns must retain their previous score.
+        active = support > 1e-8
+        count = active.sum().clamp_min(1)
+        risk_center = (risk * active).sum() / count
+        risk_spread = torch.sqrt(
+            (((risk - risk_center) * active).square().sum() / count)
+            .clamp_min(0.0)
+        ).clamp_min(0.03)
+        contrast = torch.sigmoid(
+            (risk_center - risk) / (risk_spread * self.risk_temperature))
+        absolute = torch.exp(-risk / self.risk_temperature)
+        observed = (absolute * (0.5 + contrast)).clamp(0, 1)
         confidence = support / (support + self.confidence_count)
         value = self.prior * (1 - confidence) + confidence * observed
         band_r = (att[:, None, :] * value[None, :, :]).sum(-1)
