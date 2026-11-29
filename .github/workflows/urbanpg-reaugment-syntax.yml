@@ -1,0 +1,37 @@
+name: UrbanPG ReAugment syntax check
+
+on:
+  push:
+    branches: [urbanpg-reaugment-promptgain]
+  workflow_dispatch:
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile official vendor and integration scripts
+        run: |
+          python -m compileall -q UrbanPG_few_shot_github
+      - name: Confirm expected integrations exist
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          root = Path('UrbanPG_few_shot_github')
+          expected = [
+              'model_fine.py',
+              'train_fine.py',
+              'reaugment_urbanpg.py',
+              'third_party/ReAugment/reaugment/pipeline.py',
+              'third_party/ReAugment/model/iTransformer.py',
+              'third_party/ReAugment/LICENSE',
+              'tests/test_reaugment_adapter.py',
+          ]
+          for name in expected:
+              path = root / name
+              assert path.is_file(), f'Missing: {path}'
+              print(path)
+          PY
