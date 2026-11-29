@@ -23,6 +23,13 @@ parser.add_argument("--input_len", type=int, default=12, help="input_len")
 parser.add_argument("--output_len", type=int, default=12, help="out_len")
 parser.add_argument("--batch_size", type=int, default=64, help="batch size")
 parser.add_argument("--learning_rate", type=float, default=0.001, help="learning rate")
+parser.add_argument("--augmented_pt", default=None,
+                    help="ReAugment synthetic training tensor file; omit for original UrbanPG.")
+parser.add_argument("--aug_weight", type=float, default=0.25,
+                    help="Relative MAE weight of generated labels (real labels weight=1).")
+parser.add_argument("--pretrained_weights_path",
+                    default="./logs/2025-07-09-15:55:06-pre_train/best_model.pth",
+                    help="Source-domain pretrained UrbanPG backbone checkpoint.")
 parser.add_argument("--dropout", type=float, default=0.1, help="dropout rate")
 parser.add_argument(
     "--weight_decay", type=float, default=0.0001, help="weight decay rate"
@@ -60,11 +67,10 @@ class trainer:
         lrate,
         wdecay,
         device,
+        pretrained_weights_path,
     ):  
         #############################################################################
-        pretrained_weights_path = "./logs/2025-07-09-15:55:06-pre_train/best_model.pth"
-
-        print(pretrained_weights_path)
+        print(f"[backbone] loading: {pretrained_weights_path}")
 
         self.model_p = pre_train_model(
             device, input_dim, channels, input_len, output_len
@@ -95,7 +101,7 @@ class trainer:
         for name, param in self.model.named_parameters():
             print(f"Parameter: {name} | Shape: {param.shape} | Requires Grad: {param.requires_grad}")
 
-    def train(self, input, real_val):
+    def train(self, input, real_val, is_aug=None, aug_weight=0.25):
         # input 64 1 170 12
         # real_val 64 17 12
         self.model.train()
@@ -104,7 +110,23 @@ class trainer:
         real = torch.unsqueeze(real_val, dim=-1)  # 64 1 170 12
         predict = self.scaler.inverse_transform(output)  # 64 1 170 12
         real = self.scaler.inverse_transform(real)  # 64 1 170 12
-        loss = self.loss(predict, real, 0.0)
+        if is_aug is None:
+            loss = self.loss(predict, real, 0.0)
+        else:
+            is_aug = is_aug.bool().view(-1)
+            n_real = int((~is_aug).sum().item())
+            n_aug = int(is_aug.sum().item())
+            if n_real + n_aug != input.shape[0]:
+                raise ValueError("Unexpected synthetic flag shape.")
+            parts = []
+            denom = float(n_real) + float(aug_weight) * float(n_aug)
+            if n_real:
+                parts.append(n_real * self.loss(predict[~is_aug], real[~is_aug], 0.0))
+            if n_aug and aug_weight > 0:
+                parts.append(aug_weight * n_aug * self.loss(predict[is_aug], real[is_aug], 0.0))
+            if denom <= 0:
+                raise ValueError("No active real/synthetic samples in batch.")
+            loss = sum(parts) / denom
         loss.backward()
         if self.clip is not None:
             torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.clip)
@@ -138,6 +160,50 @@ def seed_it(seed):
     torch.manual_seed(seed)
 
 
+class TaggedDataset(torch.utils.data.Dataset):
+    """Keep official real windows unchanged and tag provenance for loss weighting."""
+    def __init__(self, dataset, synthetic):
+        self.dataset = dataset
+        self.synthetic = bool(synthetic)
+
+    def __len__(self):
+        return len(self.dataset)
+
+    def __getitem__(self, index):
+        x, y = self.dataset[index]
+        return x, y, self.synthetic
+
+
+def append_reaugment_training_samples(original_loader, payload_path, nodes, seq_len, horizon, batch_size):
+    """Load generated TRAIN samples; never modify validation/test datasets."""
+    if not 0 <= args.aug_weight <= 1:
+        raise ValueError("--aug_weight must be between 0 and 1")
+    payload = torch.load(payload_path, map_location="cpu", weights_only=True)
+    if not isinstance(payload, dict) or "x" not in payload or "y" not in payload:
+        raise ValueError("ReAugment artifact must contain 'x' and 'y' tensors.")
+    x, y = payload["x"], payload["y"]
+    if x.ndim != 4 or tuple(x.shape[1:]) != (seq_len, nodes, 3):
+        raise ValueError(f"Generated x has wrong shape: {tuple(x.shape)}")
+    if y.ndim != 4 or tuple(y.shape[1:]) != (horizon, nodes, 1):
+        raise ValueError(f"Generated y has wrong shape: {tuple(y.shape)}")
+    if len(x) == 0 or len(x) != len(y):
+        raise ValueError("Empty/mismatched ReAugment artifact.")
+    if not torch.isfinite(x).all() or not torch.isfinite(y).all():
+        raise ValueError("ReAugment artifact contains NaN or Inf.")
+    if (x[..., 1] < 0).any() or (x[..., 1] >= 1).any():
+        raise ValueError("Generated time-of-day must stay in [0,1).")
+    if (x[..., 2] < 0).any() or (x[..., 2] > 6).any() or not torch.allclose(x[..., 2], x[..., 2].round()):
+        raise ValueError("Generated weekdays must be integer 0..6.")
+    data = torch.utils.data.ConcatDataset([
+        TaggedDataset(original_loader.dataset, synthetic=False),
+        TaggedDataset(torch.utils.data.TensorDataset(x.float(), y.float()), synthetic=True),
+    ])
+    print(f"[ReAugment] real={len(original_loader.dataset)}, synthetic={len(x)}, "
+          f"weight={args.aug_weight}; validation/test unchanged.")
+    return torch.utils.data.DataLoader(
+        data, batch_size=batch_size, shuffle=True, num_workers=4, drop_last=False)
+
+
 def main():
     seed_it(6666)
     print("当前进程ID:", os.getpid())
@@ -161,6 +227,10 @@ def main():
     train_loader, valid_loader, test_loader, scaler = util.load_data_with_dataloader(
         args.data, args.batch_size, args.input_len, args.output_len, args.batch_size, args.batch_size
     )
+    if args.augmented_pt:
+        train_loader = append_reaugment_training_samples(
+            train_loader, args.augmented_pt, args.num_nodes, args.input_len,
+            args.output_len, args.batch_size)
     loss = 9999999
     test_log = 999999
     epochs_since_best_mae = 0
@@ -188,6 +258,7 @@ def main():
         args.learning_rate,
         args.weight_decay,
         device,
+        args.pretrained_weights_path,
     )
 
     print("start training...", flush=True)
@@ -201,10 +272,17 @@ def main():
 
         t1 = time.time()
         # dataloader['train_loader'].shuffle()
-        for iter, (x, y) in enumerate(train_loader):
-            trainx = x.to(device)  # 64 12 170 1
+        for iter, batch in enumerate(train_loader):
+            if len(batch) == 3:
+                x, y, is_aug = batch
+                is_aug = is_aug.to(device)
+            else:
+                x, y = batch
+                is_aug = None
+            trainx = x.to(device)
             trainy = y.to(device)
-            metrics = engine.train(trainx, trainy[:, :, :, 0])
+            metrics = engine.train(trainx, trainy[:, :, :, 0],
+                                   is_aug=is_aug, aug_weight=args.aug_weight)
             train_loss.append(metrics[0])
             train_mape.append(metrics[1])
             train_rmse.append(metrics[2])
