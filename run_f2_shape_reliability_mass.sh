@@ -2,7 +2,7 @@
 # Original F2 + source-only shape reliability mass; Stage-II unchanged.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-EXPECTED_BRANCH="experiment/pmme-f2-shape-reliability-source-mass-20261129"
+EXPECTED_BRANCH="experiment/pmme-f2-source-reliability-calibration-fix-20261129"
 CURRENT_BRANCH="$(git -C "$ROOT" branch --show-current)"
 if [[ "$CURRENT_BRANCH" != "$EXPECTED_BRANCH" ]]; then
   echo "[ERROR] Expected branch $EXPECTED_BRANCH, got $CURRENT_BRANCH" >&2
