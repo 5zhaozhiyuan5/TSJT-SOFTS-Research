@@ -208,6 +208,7 @@ class trainer:
         wmape = util.WMAPE_torch(predict, real, 0.0).item()
         return loss.item(), mape, rmse, wmape, real_mae, synthetic_mae, grad_norm
 
+    @torch.no_grad()
     def eval(self, input, real_val):
         self.model.eval()
         output = self.model(input)
