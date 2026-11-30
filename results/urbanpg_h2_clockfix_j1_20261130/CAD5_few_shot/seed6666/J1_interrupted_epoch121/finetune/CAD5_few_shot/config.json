@@ -1,0 +1,32 @@
+{
+  "args": {
+    "device": "cuda:0",
+    "data": "./data/CAD5_few_shot",
+    "input_dim": 3,
+    "channels": 256,
+    "num_nodes": 211,
+    "input_len": 12,
+    "output_len": 12,
+    "batch_size": 16,
+    "learning_rate": 0.001,
+    "augmented_pt": "/home/zhaozhiyuan/urbanpg_h2_clockfix_j1_20261130/outputs/CAD5_few_shot/seed6666/J1/synthetic_clockfix.pt",
+    "aug_weight": 0.25,
+    "synthetic_ratio": 0.25,
+    "steps_per_epoch": 32,
+    "seed": 6666,
+    "workers": 0,
+    "pretrained_weights_path": "/home/zhaozhiyuan/urbanpg_fewshot_20261129/checkpoints/source_pretrain_seed6666_attempt3/best_model.pth",
+    "dropout": 0.1,
+    "weight_decay": 0.0001,
+    "epochs": 500,
+    "print_every": 50,
+    "save": "/home/zhaozhiyuan/urbanpg_h2_clockfix_j1_20261130/outputs/CAD5_few_shot/seed6666/J1/finetune/",
+    "es_patience": 100
+  },
+  "train_windows": 1275,
+  "val_windows": 1695,
+  "test_windows": 1694,
+  "scaler_mean": 76.06358337847654,
+  "scaler_std": 86.59222768684867,
+  "steps_per_epoch": 32
+}

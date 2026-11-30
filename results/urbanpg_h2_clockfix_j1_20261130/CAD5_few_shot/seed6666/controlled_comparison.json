@@ -1,0 +1,7 @@
+{
+  "j1_vs_c1_test_mae": 0.35649538040161133,
+  "j1_vs_c1_validation_mae": 0.24200073728021643,
+  "j1_vs_c0_test_mae": 0.015918175379436406,
+  "j1_vs_c0_validation_mae": 0.0080865913966921,
+  "interpretation": "J1-C1 isolates synthetic weekday restoration under corrected decoder; J1-C0 is net augmentation effect under corrected decoder. Compare old H2 only as historical context."
+}

@@ -1,0 +1,50 @@
+[
+  {
+    "arm": "C0",
+    "interpretation": "corrected week embedding real-only",
+    "status": "complete",
+    "best_epoch": 183,
+    "validation_mae": 13.033760534142548,
+    "test_mae": 14.315517822901407,
+    "test_rmse": 23.278176069259644,
+    "test_mape": 0.17960196360945702,
+    "test_wmape": 0.12128577753901482,
+    "steps": 9056,
+    "average_epoch_train_seconds": 0.7810253928491168,
+    "cuda_peak_allocated_bytes": 189810176,
+    "delta_from_old_h2_mae": 1.3999036947886143,
+    "delta_from_old_urbanpg_e0_mae": 1.5000148229014076
+  },
+  {
+    "arm": "C1",
+    "interpretation": "corrected embedding original H2 weekday-zero",
+    "status": "complete",
+    "best_epoch": 157,
+    "validation_mae": 12.799846388259024,
+    "test_mae": 13.974940617879232,
+    "test_rmse": 22.81119680404663,
+    "test_mape": 0.17340981401503086,
+    "test_wmape": 0.11840072895089786,
+    "steps": 8224,
+    "average_epoch_train_seconds": 0.8701334862393628,
+    "cuda_peak_allocated_bytes": 189810176,
+    "delta_from_old_h2_mae": 1.0593264897664394,
+    "delta_from_old_urbanpg_e0_mae": 1.1594376178792327
+  },
+  {
+    "arm": "J1",
+    "interpretation": "corrected embedding repaired H2 anchor weekdays",
+    "status": "complete",
+    "best_epoch": 181,
+    "validation_mae": 13.04184712553924,
+    "test_mae": 14.331435998280844,
+    "test_rmse": 23.335351308186848,
+    "test_mape": 0.1791498325765133,
+    "test_wmape": 0.12142062683900197,
+    "steps": 8992,
+    "average_epoch_train_seconds": 1.663794670240735,
+    "cuda_peak_allocated_bytes": 189810176,
+    "delta_from_old_h2_mae": 1.4158218701680507,
+    "delta_from_old_urbanpg_e0_mae": 1.515932998280844
+  }
+]

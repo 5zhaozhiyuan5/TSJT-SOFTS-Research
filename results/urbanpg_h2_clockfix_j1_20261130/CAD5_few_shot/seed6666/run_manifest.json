@@ -1,0 +1,24 @@
+{
+  "source_checkpoint_sha256": "630a1c3a25648e3cde7c2e457c058cc9f92f266fc18c1b5b326aa267a8e6fbe3",
+  "original_h2_synthetic_sha256": "83cd0fbce9bd5fbb365aecc4f7ba764f96ac0c10a2b3a9a88df778ea447e91b3",
+  "original_h2_anchor_sha256": "518f234bd2b9bb64737ba3a46492224f6a898195bdcfeacdf2d0f702807ce5bc",
+  "j1_repaired_synthetic_sha256": "92b66580e4b0e9e16d65d023c69cce67c08c830f31a0fa5f699b678ac7167cf8",
+  "arms": [
+    "C0",
+    "C1",
+    "J1"
+  ],
+  "seed": 6666,
+  "city": "CAD5_few_shot",
+  "base_training": "train_fine.py",
+  "generation_reused": true,
+  "model_weekday_decoder_corrected": true,
+  "source_checkpoint": "/home/zhaozhiyuan/urbanpg_fewshot_20261129/checkpoints/source_pretrain_seed6666_attempt3/best_model.pth",
+  "original_h2_synthetic": "/home/zhaozhiyuan/urbanpg_reaugment_prompt_zoo_h1_h2_20261130/source/UrbanPG_few_shot_github/experiments/reaugment_prompt_zoo_20261130/outputs/CAD5_few_shot/seed6666/H2/synthetic.pt",
+  "original_h2_anchor": "/home/zhaozhiyuan/urbanpg_reaugment_prompt_zoo_h1_h2_20261130/source/UrbanPG_few_shot_github/experiments/reaugment_prompt_zoo_20261130/outputs/CAD5_few_shot/seed6666/H2/generator/UrbanPG/anchor_top_variance.pt",
+  "git_commit": null,
+  "python": "3.11.9",
+  "torch": "2.2.1",
+  "cuda": "12.1",
+  "gpu": "NVIDIA GeForce RTX 4090"
+}
