@@ -38,7 +38,11 @@ parser.add_argument("--synthetic_ratio", type=float, default=0.25,
 parser.add_argument("--steps_per_epoch", type=int, default=32,
                     help="Number of optimizer updates each epoch; 32 matches 509/16 baseline.")
 parser.add_argument("--seed", type=int, default=6666)
-parser.add_argument("--standalone", choices=("faf","oats","sempo"), required=True, help="Exactly one independent method; no synthetic files")
+parser.add_argument("--standalone", choices=("baseline","faf","oats","sempo","dtpp"), required=True, help="One adaptation method; baseline and DTPP use real target TRAIN only")
+parser.add_argument("--dtpp_memory_size", type=int, default=8)
+parser.add_argument("--dtpp_state_dim", type=int, default=128)
+parser.add_argument("--dtpp_dropout", type=float, default=0.1)
+parser.add_argument("--dtpp_prompt_scale", type=float, default=0.25)
 parser.add_argument("--diag_step_stride", type=int, default=1, help="Log every N optimizer steps (1=full).")
 parser.add_argument("--diag_probe_windows", type=int, default=64, help="Fixed TRAIN windows audited once.")
 parser.add_argument("--workers", type=int, default=0,
@@ -200,6 +204,8 @@ class trainer:
             "learning_rate":float(self.optimizer.param_groups[0]["lr"]),
             "mix_strength":float(self.online_mix_strength),
             **group_gradients}
+        if self.method == "dtpp":
+            self.last_fusion_stats = dict(self.model.last_dtpp_stats)
         self.optimizer.step()
         if self.faf_reference is not None:
             self.faf_reference.update(self.model)
@@ -393,6 +399,17 @@ def main():
         engine.spectral_module = attach_spectral_prompt(engine.model,base_train,experts=4)
         engine.optimizer = Ranger(engine.model.parameters(),lr=args.learning_rate,
                                   weight_decay=args.weight_decay)
+    elif args.standalone == "dtpp":
+        engine.model.enable_dynamic_prompt(
+            memory_size=args.dtpp_memory_size,
+            state_dim=args.dtpp_state_dim,
+            dropout=args.dtpp_dropout,
+            init_prompt_scale=args.dtpp_prompt_scale,
+        )
+        trainable = [p for p in engine.model.parameters() if p.requires_grad]
+        engine.optimizer = Ranger(trainable, lr=args.learning_rate,
+                                  weight_decay=args.weight_decay)
+        print("[DTPP] trainable_prompt_parameters=",sum(p.numel() for p in trainable),flush=True)
     initial_parameter_stats=param_state(engine.model,group_vectors=True)
     with open(os.path.join(path,"initial_parameters.json"),"w",encoding="utf8") as stream:
         json.dump(initial_parameter_stats,stream,indent=2,ensure_ascii=False)
@@ -552,6 +569,26 @@ def main():
         elif args.standalone=="sempo":
             fusion_epoch["sempo_expert_grad_l2_mean"]=float(np.mean([r.get("experts_grad_l2",0.) for r in step_diag]))
             fusion_epoch["sempo_expert_active"]=bool(fusion_epoch["sempo_expert_grad_l2_mean"]>0)
+        elif args.standalone=="dtpp":
+            scalar_keys = ["state_norm_mean", "dynamic_prompt_norm_mean",
+                           "dynamic_to_static_norm_ratio", "gate_mean", "gate_std",
+                           "attention_entropy_mean", "attention_entropy_normalized",
+                           "memory_usage_entropy_normalized", "memory_key_offdiag_cosine_sq",
+                           "prompt_scale"]
+            for key in scalar_keys:
+                vals=[row.get("method_"+key) for row in step_diag
+                      if isinstance(row.get("method_"+key),(int,float))]
+                if vals:
+                    fusion_epoch["dtpp_"+key+"_mean"]=float(np.mean(vals))
+            for key in ("memory_top1_usage", "memory_mean_attention"):
+                vals=[row.get("method_"+key) for row in step_diag
+                      if isinstance(row.get("method_"+key),list)]
+                if vals:
+                    fusion_epoch["dtpp_"+key+"_mean"] = np.mean(np.asarray(vals,dtype=float),axis=0).tolist()
+            fusion_epoch["dtpp_active"] = bool(
+                fusion_epoch.get("dtpp_dynamic_prompt_norm_mean",0.0)>0 and
+                fusion_epoch.get("dtpp_memory_usage_entropy_normalized",0.0)>0
+            )
         append_jsonl(os.path.join(path,"epoch_mechanism.jsonl"),fusion_epoch)
         if args.standalone in ("faf","oats") and fusion_diag:
             keys=fusion_diag[0].keys()
@@ -563,6 +600,10 @@ def main():
                 stream.write(json.dumps(diag,ensure_ascii=False)+"\n")
         if args.standalone=="sempo":
             diag={"epoch":i,"method":"sempo",**engine.spectral_module.diagnostics()}
+            with open(fusion_log,"a",encoding="utf8") as stream:
+                stream.write(json.dumps(diag,ensure_ascii=False)+"\n")
+        elif args.standalone=="dtpp":
+            diag={"epoch":i,"method":"dtpp",**{k:v for k,v in fusion_epoch.items() if k.startswith("dtpp_")}}
             with open(fusion_log,"a",encoding="utf8") as stream:
                 stream.write(json.dumps(diag,ensure_ascii=False)+"\n")
         print(f"[SPLIT_LOSS] epoch={i} "
