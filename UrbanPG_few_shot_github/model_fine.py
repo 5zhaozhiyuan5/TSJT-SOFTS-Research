@@ -117,6 +117,156 @@ class TemporalEmbedding(nn.Module):
         return tem_emb
     
 
+class DynamicTrafficPrompt(nn.Module):
+    """Multi-scale traffic-state encoder + learnable pattern memory + dynamic prompt.
+
+    Input x: [B,T,N,3], with traffic in channel 0.
+    Base node embeddings: [N,D].
+    Output residual prompts: [B,N,D].
+    """
+
+    def __init__(self, d_model=256, state_dim=128, memory_size=8, dropout=0.1,
+                 init_prompt_scale=0.25):
+        super().__init__()
+        if memory_size < 2:
+            raise ValueError("memory_size must be at least 2")
+        if state_dim < 16:
+            raise ValueError("state_dim must be at least 16")
+        self.d_model = int(d_model)
+        self.state_dim = int(state_dim)
+        self.memory_size = int(memory_size)
+
+        # Two temporal receptive fields capture local fluctuations and slower
+        # traffic evolution. The input explicitly contains level, first and
+        # second differences; no future labels are read.
+        self.local_encoder = nn.Sequential(
+            nn.Conv1d(3, state_dim, kernel_size=3, padding=1),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Conv1d(state_dim, state_dim, kernel_size=3, padding=1),
+            nn.GELU(),
+        )
+        self.dilated_encoder = nn.Sequential(
+            nn.Conv1d(3, state_dim, kernel_size=3, padding=2, dilation=2),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Conv1d(state_dim, state_dim, kernel_size=3, padding=2, dilation=2),
+            nn.GELU(),
+        )
+        self.temporal_fusion = nn.Sequential(
+            nn.Conv1d(state_dim * 2, state_dim, kernel_size=1),
+            nn.GELU(),
+        )
+        self.temporal_score = nn.Conv1d(state_dim, 1, kernel_size=1)
+        self.state_projection = nn.Sequential(
+            nn.Linear(state_dim, d_model),
+            nn.LayerNorm(d_model),
+        )
+
+        # Node-conditioned query retrieves reusable traffic patterns.
+        self.query_projection = nn.Sequential(
+            nn.Linear(d_model * 2, d_model),
+            nn.GELU(),
+            nn.LayerNorm(d_model),
+        )
+        self.memory_keys = nn.Parameter(torch.empty(memory_size, d_model))
+        self.memory_values = nn.Parameter(torch.empty(memory_size, d_model))
+        nn.init.xavier_uniform_(self.memory_keys)
+        nn.init.xavier_uniform_(self.memory_values)
+
+        self.gate = nn.Sequential(
+            nn.Linear(d_model * 3, d_model),
+            nn.GELU(),
+            nn.Linear(d_model, d_model),
+            nn.Sigmoid(),
+        )
+        self.prompt_projection = nn.Sequential(
+            nn.Linear(d_model * 2, d_model),
+            nn.GELU(),
+            nn.Linear(d_model, d_model),
+        )
+        self.prompt_norm = nn.LayerNorm(d_model)
+        self.prompt_scale = nn.Parameter(torch.tensor(float(init_prompt_scale)))
+        self.last_diagnostics = {}
+
+    def forward(self, x, base_node_embeddings):
+        if x.ndim != 4 or x.shape[-1] < 1:
+            raise ValueError(f"DTPP expects x=[B,T,N,C], got {tuple(x.shape)}")
+        batch, steps, nodes = x.shape[:3]
+        if base_node_embeddings.shape != (nodes, self.d_model):
+            raise ValueError(
+                f"Expected base node embeddings {(nodes, self.d_model)}, "
+                f"got {tuple(base_node_embeddings.shape)}"
+            )
+        traffic = x[..., 0].permute(0, 2, 1).contiguous()  # [B,N,T]
+        first = torch.diff(traffic, dim=-1, prepend=traffic[..., :1])
+        second = torch.diff(first, dim=-1, prepend=first[..., :1])
+        features = torch.stack((traffic, first, second), dim=2)
+        features = features.reshape(batch * nodes, 3, steps)
+
+        local = self.local_encoder(features)
+        dilated = self.dilated_encoder(features)
+        fused = self.temporal_fusion(torch.cat((local, dilated), dim=1))
+        temporal_weights = torch.softmax(self.temporal_score(fused).squeeze(1), dim=-1)
+        pooled = torch.sum(fused * temporal_weights.unsqueeze(1), dim=-1)
+        state = self.state_projection(pooled).reshape(batch, nodes, self.d_model)
+
+        base = base_node_embeddings.unsqueeze(0).expand(batch, -1, -1)
+        query = self.query_projection(torch.cat((state, base), dim=-1))
+        logits = torch.einsum("bnd,kd->bnk", query, self.memory_keys)
+        logits = logits / math.sqrt(self.d_model)
+        attention = torch.softmax(logits, dim=-1)
+        retrieved = torch.einsum("bnk,kd->bnd", attention, self.memory_values)
+
+        gate = self.gate(torch.cat((state, base, retrieved), dim=-1))
+        candidate = torch.tanh(
+            self.prompt_projection(torch.cat((state, retrieved), dim=-1))
+        )
+        scale = self.prompt_scale.clamp(min=0.01, max=1.0)
+        delta = self.prompt_norm(candidate) * gate * scale
+
+        with torch.no_grad():
+            mean_usage = attention.detach().mean(dim=(0, 1))
+            entropy = -(attention.detach().clamp_min(1e-8) *
+                        attention.detach().clamp_min(1e-8).log()).sum(dim=-1)
+            usage_entropy = -(mean_usage.clamp_min(1e-8) *
+                              mean_usage.clamp_min(1e-8).log()).sum()
+            top1 = torch.bincount(
+                attention.detach().argmax(dim=-1).reshape(-1),
+                minlength=self.memory_size
+            ).float()
+            top1 = top1 / top1.sum().clamp_min(1.0)
+            base_norm = base.detach().norm(dim=-1).mean().clamp_min(1e-8)
+            delta_norm = delta.detach().norm(dim=-1).mean()
+            normalized_keys = F.normalize(self.memory_keys.detach(), dim=-1)
+            gram = normalized_keys @ normalized_keys.transpose(0, 1)
+            off_diagonal = gram - torch.eye(
+                self.memory_size, device=gram.device, dtype=gram.dtype
+            )
+            self.last_diagnostics = {
+                "state_norm_mean": float(state.detach().norm(dim=-1).mean().cpu()),
+                "dynamic_prompt_norm_mean": float(delta_norm.cpu()),
+                "dynamic_to_static_norm_ratio": float((delta_norm / base_norm).cpu()),
+                "gate_mean": float(gate.detach().mean().cpu()),
+                "gate_std": float(gate.detach().std(unbiased=False).cpu()),
+                "attention_entropy_mean": float(entropy.mean().cpu()),
+                "attention_entropy_normalized": float(
+                    (entropy.mean() / math.log(self.memory_size)).cpu()
+                ),
+                "memory_usage_entropy_normalized": float(
+                    (usage_entropy / math.log(self.memory_size)).cpu()
+                ),
+                "memory_top1_usage": top1.cpu().tolist(),
+                "memory_mean_attention": mean_usage.cpu().tolist(),
+                "memory_key_offdiag_cosine_sq": float(
+                    (off_diagonal.square().sum() /
+                     (self.memory_size * (self.memory_size - 1))).cpu()
+                ),
+                "prompt_scale": float(scale.detach().cpu()),
+            }
+        return delta, self.last_diagnostics
+
+
 class UrbanPG(nn.Module):
     def __init__(
         self,
@@ -147,11 +297,27 @@ class UrbanPG(nn.Module):
         nn.init.xavier_uniform_(self.node_emb)
         self.shared_embed = nn.Parameter(torch.zeros(1, d_model))
         self.t_emb = TemporalEmbedding(d_model)
+        self.dynamic_prompt = None
+        self.last_dtpp_stats = {}
         # self.t_emb = model_p.TemporalEmbedding
 
         self.conv = model_p.conv
         self.st_module =  model_p.st_module
         self.regression_layer = model_p.regression_layer
+
+    def enable_dynamic_prompt(self, memory_size=8, state_dim=128, dropout=0.1,
+                               init_prompt_scale=0.25):
+        """Attach DTPP to the target adaptation model; backbone stays frozen."""
+        if self.dynamic_prompt is not None:
+            raise RuntimeError("DTPP is already enabled on this model")
+        self.dynamic_prompt = DynamicTrafficPrompt(
+            d_model=self.node_emb.shape[0],
+            state_dim=state_dim,
+            memory_size=memory_size,
+            dropout=dropout,
+            init_prompt_scale=init_prompt_scale,
+        ).to(device=self.node_emb.device, dtype=self.node_emb.dtype)
+        return self.dynamic_prompt
 
     def param_num(self):
         return sum([param.nelement() for param in self.parameters()])
@@ -197,11 +363,22 @@ class UrbanPG(nn.Module):
         # node_emb = self.node_emb
         # x: [B,T,N,1] input traffic
         # te: [B,T,N,2] time information
-        E_node_base = self.apply_rpr(self.node_emb.permute(1,0), training).permute(1,0)  # (num_nodes, node_dim)
-        node_emb = E_node_base.unsqueeze(0).unsqueeze(-1).expand(x.shape[0], -1, -1, 1)
+        E_node_base = self.apply_rpr(self.node_emb.permute(1,0), training).permute(1,0)  # [D,N]
+        if self.dynamic_prompt is None:
+            node_emb = E_node_base.unsqueeze(0).unsqueeze(-1).expand(x.shape[0], -1, -1, 1)
+            node_emb_for_attention = E_node_base
+            self.last_dtpp_stats = {}
+        else:
+            base_nodes = E_node_base.transpose(0, 1).contiguous()  # [N,D]
+            dynamic_delta, dtpp_stats = self.dynamic_prompt(x, base_nodes)  # [B,N,D]
+            sample_nodes = base_nodes.unsqueeze(0) + dynamic_delta
+            node_emb = sample_nodes.transpose(1, 2).unsqueeze(-1).contiguous()  # [B,D,N,1]
+            node_emb_for_attention = sample_nodes.transpose(1, 2).contiguous()  # [B,D,N]
+            self.last_dtpp_stats = dtpp_stats
+
         tem_emb = self.t_emb(x[...,1:3])
         h = self.conv(x[...,0:1])
-        h = self.st_module(h, tem_emb, node_emb, E_node_base)
+        h = self.st_module(h, tem_emb, node_emb, node_emb_for_attention)
         y = self.regression_layer(h)
         return y # [B,T,N,1]
     
