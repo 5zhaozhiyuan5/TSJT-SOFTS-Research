@@ -1,12 +1,17 @@
 {
   "branch": "experiment/urbanpg-reaugment-d0-d1-diagnostics-20261130",
-  "commit": "b47c9478dc6f9b7a367c48ad6171febfef8023f8",
-  "experiment": "D1 E0 real-only control",
+  "source_commit": "b47c9478dc6f9b7a367c48ad6171febfef8023f8",
   "dataset": "CAD5_few_shot",
+  "target_city": "CAD5",
   "seed": 6666,
-  "batch_size": 16,
-  "steps_per_epoch": 32,
   "pretrained_checkpoint": "/home/zhaozhiyuan/urbanpg_fewshot_20261129/checkpoints/source_pretrain_seed6666_attempt3/best_model.pth",
   "pretraining_run": false,
-  "gpu_note": "No unrelated process stopped; current GPU workload observed before launch."
+  "fine_tuning_arms": {
+    "E0": {"augmentation": "real-only", "best_val_mae": 11.932780, "best_epoch": 209, "test_mae_12h": 12.815503, "test_rmse_12h": 21.256044, "test_mape_12h": 0.154785, "test_wmape_12h": 0.108579},
+    "E1": {"augmentation": "fresh VMAE-only synthetic windows", "synthetic_ratio": 0.25, "aug_weight": 0.25, "best_val_mae": 12.007885, "best_epoch": 186, "test_mae_12h": 12.911256, "test_rmse_12h": 21.372993, "test_mape_12h": 0.156134, "test_wmape_12h": 0.109390},
+    "E2": {"augmentation": "fresh VMAE+GRPO synthetic windows", "synthetic_ratio": 0.25, "aug_weight": 0.25, "best_val_mae": 12.008917, "best_epoch": 209, "test_mae_12h": 12.871081, "test_rmse_12h": 21.331261, "test_mape_12h": 0.155411, "test_wmape_12h": 0.109050},
+    "E3": {"augmentation": "same E2 train-only artifact, higher sampling ratio", "synthetic_ratio": 0.75, "aug_weight": 0.25, "best_val_mae": 12.186107, "best_epoch": 452, "test_mae_12h": 13.066417, "test_rmse_12h": 21.636117, "test_mape_12h": 0.156967, "test_wmape_12h": 0.110704}
+  },
+  "common_settings": {"input_steps": 12, "output_steps": 12, "batch_size": 16, "steps_per_epoch": 32, "max_epochs": 500, "early_stopping_patience": 100},
+  "local_log_directory": "D:/模型日志/UrbanPG-ReAugment-D0-D1-Diagnostics-20261130"
 }
