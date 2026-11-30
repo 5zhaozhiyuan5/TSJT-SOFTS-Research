@@ -22,7 +22,7 @@ from experiments.urbanpg_faf_oats_v2_20261201.method_v2 import (
     compute_tsis, eval_sample_losses, evaluate_model, ExploreExploitCache,
     generator_quality, kmeans_labels, load_target_datasets, make_optimizer,
     make_validation_reference_split, physical_flow, per_sample_mae,
-    prompt_delta, prompt_parameters, set_seed, split_generated_flow,
+    prompt_delta, prompt_parameters, set_seed, split_generated_flow, virtual_step_probe,
     traffic_cluster_features, train_step, trainable_prompt_snapshot,
     TrafficDiffusion,
 )
@@ -351,7 +351,7 @@ def generate_guided(generator, x, y, labels, scaler, device, args, jump_q95):
     gen_flow = generator.sample(guide_flow, labels.to(device), ddim_steps=args.ddim_steps)
     accepted, quality = generator_quality(gen_flow, jump_q95)
     if accepted.any():
-        keep = torch.flatnonzero(accepted)
+        keep = torch.nonzero(accepted, as_tuple=False).flatten()
         gx, gy = split_generated_flow(gen_flow[keep], x[keep], scaler)
     else:
         keep = torch.empty(0, dtype=torch.long, device=device)
@@ -420,7 +420,14 @@ def train_oats(args, train_ds, valid_ds, test_ds, scaler, ref_x, ref_y,
         t0 = time.time()
         for step in range(args.steps_per_epoch):
             step_global += 1
-            if args.method == "static_gen":
+            if args.method == "baseline":
+                real_ids = sample_indices(rng, len(train_ds), args.oats_selected_size, replace=True)
+                hx, hy = batch_from_dataset(train_ds, real_ids, device)
+                gx, gy = hx[:0], hy[:0]
+                mode = "random"
+                selection_diag = {"selection": "uniform_random"}
+                quality = {}
+            elif args.method == "static_gen":
                 real_ids = rng.choice(static_real_ids, size=args.oats_selected_size, replace=True).tolist()
                 syn_ids = rng.choice(len(static_x), size=args.oats_selected_size, replace=True)
                 hx, hy = batch_from_dataset(train_ds, real_ids, device)
@@ -469,6 +476,30 @@ def train_oats(args, train_ds, valid_ds, test_ds, scaler, ref_x, ref_y,
                     "cluster_updates": cache.updates.tolist(),
                     "snr_fallback": bool(not finite.any()),
                 }
+                if args.method != "sel_only" and args.tsis_probe_every > 0 and step_global % args.tsis_probe_every == 0:
+                    top_pos = torch.argsort(info["raw_tsis"], descending=True)[:2].detach().cpu().tolist()
+                    random_pos = rng.choice(len(candidate_ids), size=min(2, len(candidate_ids)), replace=False).tolist()
+                    probe_pos = list(dict.fromkeys(top_pos + random_pos))
+                    probe_pairs = [
+                        (candidate_ids[j], tuple(g[j].detach() for g in info["sample_gradients"]))
+                        for j in probe_pos
+                    ]
+                    base_ref_loss, probe_rows = virtual_step_probe(
+                        model, ref_x, ref_y, scaler, None, probe_pairs, args.learning_rate
+                    )
+                    predicted, actual = [], []
+                    for probe_row, local_j in zip(probe_rows, probe_pos):
+                        pred_drop = float(args.learning_rate * info["raw_tsis"][local_j])
+                        probe_row["predicted_ref_loss_drop"] = pred_drop
+                        probe_row["candidate_local_index"] = int(local_j)
+                        predicted.append(pred_drop)
+                        actual.append(float(probe_row["actual_ref_loss_drop"]))
+                    corr = float(np.corrcoef(predicted, actual)[0, 1]) if len(predicted) > 1 and np.std(predicted) > 0 and np.std(actual) > 0 else None
+                    selection_diag.update({
+                        "tsis_virtual_probe_base_ref_loss": base_ref_loss,
+                        "tsis_virtual_probe_rows": probe_rows,
+                        "tsis_virtual_probe_pred_actual_corr": corr,
+                    })
                 if args.method == "sel_only":
                     gx, gy, quality = hx[:0], hy[:0], {}
                 else:
