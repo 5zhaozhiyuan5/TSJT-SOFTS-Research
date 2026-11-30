@@ -1,0 +1,16 @@
+{
+  "selected_real_pool": 64,
+  "synthetic_pool": 61,
+  "initial_tsis_mean": 133.81343221381923,
+  "initial_tsis_std": 203.26082234626043,
+  "initial_tsis_finite_count": 509,
+  "generator_nonfinite_count": 0,
+  "generator_boundary_jump_mean": 13.690073013305664,
+  "generator_boundary_jump_max": 39.546199798583984,
+  "generator_acceptance_rate": 0.953125,
+  "generator_generated": 64,
+  "generator_accepted": 61,
+  "generator_rejected": 3,
+  "generator_physical_min": 0.0,
+  "generator_physical_max": 732.0301513671875
+}

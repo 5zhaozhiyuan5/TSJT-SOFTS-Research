@@ -1,0 +1,53 @@
+{
+  "status": "complete",
+  "best_epoch": 98,
+  "best_validation_mae": 21.739171350957832,
+  "test_mae": 22.669849383950982,
+  "test_rmse": 36.68246538425015,
+  "test_horizon_mae": [
+    10.590316814279687,
+    13.506814707294422,
+    15.454416875828102,
+    17.575875877886528,
+    19.174426249891557,
+    20.675820252117575,
+    23.740122020558612,
+    26.069169885830387,
+    27.64194894628971,
+    30.54632946327171,
+    32.80949923992082,
+    34.25336970902079
+  ],
+  "test_short_mae": 13.183849465800739,
+  "test_medium_mae": 19.142040793298552,
+  "test_long_mae": 29.176739877482003,
+  "epochs": 198,
+  "training_seconds": 214.12370133399963,
+  "cuda_peak_allocated_bytes": 624729600,
+  "cluster_count": 4,
+  "cluster_sizes": [
+    145.0,
+    228.0,
+    42.0,
+    94.0
+  ],
+  "cluster_phi_final": [
+    0.28487229862475444,
+    0.44793713163064836,
+    0.0825147347740668,
+    0.18467583497053044
+  ],
+  "snr_threshold_db": 3.0,
+  "epsilon": 0.5,
+  "cache_beta": 0.01,
+  "generator_fit": {
+    "pca_rank": 8,
+    "pca_explained_variance": 0.9772273621353311,
+    "pca_reconstruction_mae": 5.406833648681641,
+    "generator_best_val_noise_mse": 0.24320080876350403,
+    "generator_epochs": 62,
+    "generator_train_windows": 407,
+    "generator_val_windows": 78,
+    "generator_steps_per_sample": 200
+  }
+}

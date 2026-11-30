@@ -1,0 +1,27 @@
+[protocol] {"family": "faf", "method": "faf", "city": "CAD5_few_shot", "seed": 6666, "train_windows": 509, "oats_reference_windows": 32, "checkpoint_validation_windows": 1663, "test_windows": 1694}
+Ranger optimizer loaded. 
+Gradient Centralization usage = True
+GC applied to both conv and fc layers
+Ranger optimizer loaded. 
+Gradient Centralization usage = True
+GC applied to both conv and fc layers
+/home/zhaozhiyuan/urbanpg_faf_adarho_oats_tsis_20261201/source/ranger21.py:115: UserWarning: This overload of addcmul_ is deprecated:
+	addcmul_(Number value, Tensor tensor1, Tensor tensor2)
+Consider using one of the following signatures instead:
+	addcmul_(Tensor tensor1, Tensor tensor2, *, Number value) (Triggered internally at /opt/conda/conda-bld/pytorch_1708025845868/work/torch/csrc/utils/python_arg_parser.cpp:1630.)
+  exp_avg_sq.mul_(beta2).addcmul_(1 - beta2, grad, grad)
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/zhaozhiyuan/urbanpg_faf_adarho_oats_tsis_20261201/source/experiments/urbanpg_faf_oats_v2_20261201/train_v2.py", line 662, in <module>
+    main()
+  File "/home/zhaozhiyuan/urbanpg_faf_adarho_oats_tsis_20261201/source/experiments/urbanpg_faf_oats_v2_20261201/train_v2.py", line 654, in main
+    result = run_faf(args, train_ds, valid_ds, test_ds, scaler, val_ids, test_ids, device, out_dir)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/zhaozhiyuan/urbanpg_faf_adarho_oats_tsis_20261201/source/experiments/urbanpg_faf_oats_v2_20261201/train_v2.py", line 216, in run_faf
+    ax, ay, aug_diag = augment_traffic_joint(
+                       ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/zhaozhiyuan/urbanpg_faf_adarho_oats_tsis_20261201/source/experiments/urbanpg_faf_oats_v2_20261201/method_v2.py", line 260, in augment_traffic_joint
+    y_aug[..., 0] = normalized[:, 12:].unsqueeze(-1)
+    ~~~~~^^^^^^^^
+RuntimeError: expand(torch.cuda.FloatTensor{[16, 12, 211, 1]}, size=[16, 12, 211]): the number of sizes provided (3) must be greater or equal to the number of dimensions in the tensor (4)

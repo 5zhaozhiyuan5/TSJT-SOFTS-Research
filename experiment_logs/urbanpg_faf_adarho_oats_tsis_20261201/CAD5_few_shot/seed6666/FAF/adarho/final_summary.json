@@ -1,0 +1,31 @@
+{
+  "status": "complete",
+  "best_epoch": 110,
+  "best_validation_mae": 17.532488626096786,
+  "test_mae": 18.207543158264166,
+  "test_rmse": 29.552458593379416,
+  "test_horizon_mae": [
+    9.819895705584978,
+    11.427731748662216,
+    13.103394367231616,
+    14.581657679954414,
+    16.00786511897063,
+    17.56580396611486,
+    19.03915479885012,
+    20.328787481466293,
+    21.89587371151298,
+    23.436787425766585,
+    24.845543481261238,
+    26.437966300198745
+  ],
+  "test_short_mae": 11.450340607159603,
+  "test_medium_mae": 16.051775588346633,
+  "test_long_mae": 22.664018866509327,
+  "epochs": 210,
+  "training_seconds": 580.0816831588745,
+  "cuda_peak_allocated_bytes": 609163264,
+  "reference_pretrain_windows": 127,
+  "reference_pretrain_epochs": 10,
+  "reference_pretrain_loss_last": 26.890952587127686,
+  "reference_validation_mae_last": 26.089510257442345
+}

@@ -1,0 +1,11 @@
+{
+  "train_windows": 509,
+  "valid_windows_original": 1695,
+  "oats_reference_windows": 32,
+  "validation_for_checkpoint": 1663,
+  "test_windows": 1694,
+  "scaler_mean": 76.06358337847654,
+  "scaler_std": 86.59222768684867,
+  "num_nodes": 211,
+  "trainable_prompt_parameters": 129792
+}
