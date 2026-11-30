@@ -25,11 +25,11 @@ The query conditions on the current traffic state and the learned static node em
 \[
 q_{b,n}=f_q([h_{b,n};e_n]).
 \]
-A shared learnable memory bank (K,V\in\mathbb R^{M\times D}) is queried:
-\[
-a_{b,n}=\operatorname{softmax}(q_{b,n}K^\top/\sqrt D),\qquad
-r_{b,n}=a_{b,n}V.
-\]
+A shared learnable memory bank has `M=8` slots and `H=4` attention heads. Each head retrieves from its own key/value subspace:
+\\[
+A_{b,n,h}=\\operatorname{softmax}(q_{b,n,h}K_h^\\top/\\sqrt{D/H}),\\qquad
+r_{b,n}=\\operatorname{Concat}_h(A_{b,n,h}V_h).
+\\]
 A gated generator then produces a residual prompt:
 \[
 \delta p_{b,n}=s\,g([h_{b,n};e_n;r_{b,n}])\odot
