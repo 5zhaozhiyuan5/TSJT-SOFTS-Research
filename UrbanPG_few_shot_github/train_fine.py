@@ -360,10 +360,35 @@ def main():
         args.pretrained_weights_path,
     )
 
+    fusion_log = os.path.join(path, "fusion_updates.jsonl")
+    synthetic_dataset = (train_loader.dataset.datasets[1].dataset
+                         if isinstance(train_loader.dataset, torch.utils.data.ConcatDataset)
+                         else None)
+    if args.fusion == "faf":
+        engine.faf_reference = PromptEMAReference(engine.model, decay=.995)
+    elif args.fusion == "sempo":
+        real_dataset = (train_loader.dataset.datasets[0].dataset
+                        if isinstance(train_loader.dataset, torch.utils.data.ConcatDataset)
+                        else train_loader.dataset.dataset)
+        engine.spectral_module = attach_spectral_prompt(engine.model, real_dataset, experts=4)
+        engine.optimizer = Ranger(engine.model.parameters(), lr=args.learning_rate,
+                                  weight_decay=args.weight_decay)
+    elif args.fusion == "oats" and synthetic_dataset is None:
+        raise ValueError("OATS requires synthetic pool")
+    print("[fusion]", args.fusion, flush=True)
     print("start training...", flush=True)
 
     for i in range(1, args.epochs + 1):
         train_sampler.set_epoch(i)
+        if args.fusion == "oats" and i > 1 and (i-1) % 10 == 0:
+            record = update_synthetic_sampler(
+                train_sampler, engine.model, synthetic_dataset, scaler, device,
+                target_train_mae=last_real_mae, batch_size=8, exploration=.2)
+            record.update({"epoch":i, "fusion":"oats"})
+            with open(fusion_log, "a", encoding="utf8") as ff:
+                ff.write(json.dumps(record, ensure_ascii=False) + "\\n")
+            print("[oats-rescore] " + json.dumps(record), flush=True)
+        epoch_fusion_logs = []
         # train
         train_loss = []
         train_mape = []
@@ -400,6 +425,8 @@ def main():
             train_real_mae.append(metrics[4])
             train_synthetic_mae.append(metrics[5])
             train_grad_norm.append(metrics[6])
+            if engine.last_fusion_stats:
+                epoch_fusion_logs.append(engine.last_fusion_stats)
 
             if iter % args.print_every == 0:
                 log = "Iter: {:03d}, Train Loss: {:.4f}, Train RMSE: {:.4f}, Train MAPE: {:.4f}, Train WMAPE: {:.4f}"
@@ -451,6 +478,18 @@ def main():
         mvalid_rmse = np.mean(valid_rmse)
 
         his_loss.append(mvalid_loss)
+        last_real_mae = float(np.nanmean(train_real_mae))
+        if args.fusion == "faf" and epoch_fusion_logs:
+            diag = {"epoch":i,"fusion":"faf","real_train_mae":last_real_mae,
+                    "ema_steps":engine.faf_reference.steps}
+            for key in epoch_fusion_logs[0]:
+                diag[key] = float(np.mean([d[key] for d in epoch_fusion_logs]))
+            with open(fusion_log, "a", encoding="utf8") as ff:
+                ff.write(json.dumps(diag, ensure_ascii=False) + "\\n")
+        if args.fusion == "sempo":
+            diag = {"epoch":i,"fusion":"sempo",**engine.spectral_module.diagnostics()}
+            with open(fusion_log, "a", encoding="utf8") as ff:
+                ff.write(json.dumps(diag, ensure_ascii=False) + "\\n")
         print(f"[SPLIT_LOSS] epoch={i} "
               f"real_mae={np.nanmean(train_real_mae):.6f} "
               f"synthetic_mae={np.nanmean(train_synthetic_mae) if np.isfinite(train_synthetic_mae).any() else float('nan'):.6f}")
@@ -468,6 +507,7 @@ def main():
             observed_real_windows=seen_real,
             observed_synthetic_windows=seen_synthetic,
             effective_synthetic_ratio=seen_synthetic/max(1,seen_real+seen_synthetic),
+            fusion_mode=args.fusion,
             prompt_grad_norm_mean=np.mean(train_grad_norm),
             prompt_grad_norm_max=np.max(train_grad_norm),
             train_seconds=t2-t1,
