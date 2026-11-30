@@ -10,6 +10,10 @@ GEN_DEVICE="cuda"
 DATA="${DATA:-CAD5_few_shot}"
 SEED="${SEED:-6666}"
 ROOT="experiments/reaugment_promptgain_20261130/outputs/${DATA}/seed${SEED}"
+# Default to NEW experiments only; E0 and E1 are available as D1 historical controls.
+# Set ARMS="E0 E1 E2 E3 E4" to rerun every arm with identical logging.
+ARMS="${ARMS:-E2 E3 E4}"
+
 mkdir -p "$ROOT"
 
 # Keep all four enhanced arms identical except reward and final sampling temperature.
@@ -50,8 +54,13 @@ finetune() {
     2>&1 | tee "$ROOT/$arm/finetune.log"
 }
 
-finetune E0
-gen E1 zoo 0.0 1.0; finetune E1
-gen E2 virtual 0.2 1.0; finetune E2
-gen E3 grad 0.2 1.0; finetune E3
-gen E4 grad 0.2 0.5; finetune E4
+for arm in $ARMS; do
+  case "$arm" in
+    E0) finetune E0 ;;
+    E1) gen E1 zoo 0.0 1.0; finetune E1 ;;
+    E2) gen E2 virtual 0.2 1.0; finetune E2 ;;
+    E3) gen E3 grad 0.2 1.0; finetune E3 ;;
+    E4) gen E4 grad 0.2 0.5; finetune E4 ;;
+    *) echo "Unknown arm: $arm" >&2; exit 2 ;;
+  esac
+done
