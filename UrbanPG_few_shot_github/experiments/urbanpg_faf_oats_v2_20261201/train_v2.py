@@ -367,8 +367,8 @@ def generate_guided(generator, x, y, labels, scaler, device, args, jump_q95):
         "generator_generated": int(len(gen_flow)),
         "generator_accepted": int(len(keep)),
         "generator_rejected": int(len(gen_flow) - len(keep)),
-        "generator_physical_min": float(gen_flow.min()),
-        "generator_physical_max": float(gen_flow.max()),
+        "generator_physical_min": float(torch.nan_to_num(gen_flow).min()),
+        "generator_physical_max": float(torch.nan_to_num(gen_flow).max()),
     })
     return gx, gy, keep, quality
 
@@ -413,10 +413,12 @@ def train_oats(args, train_ds, valid_ds, test_ds, scaler, ref_x, ref_y,
         )
         if len(static_x) == 0:
             raise RuntimeError("Static OATS generator produced no quality-passing samples.")
+        finite_initial = initial_scores[np.isfinite(initial_scores)]
         write_json(Path(out_dir) / "static_pool_audit.json", {
             "selected_real_pool": len(static_real_ids), "synthetic_pool": len(static_x),
-            "initial_tsis_mean": float(np.mean(initial_scores)),
-            "initial_tsis_std": float(np.std(initial_scores)), **static_q,
+            "initial_tsis_mean": float(finite_initial.mean()) if len(finite_initial) else None,
+            "initial_tsis_std": float(finite_initial.std()) if len(finite_initial) else None,
+            "initial_tsis_finite_count": int(len(finite_initial)), **static_q,
         })
 
     if device.type == "cuda":
