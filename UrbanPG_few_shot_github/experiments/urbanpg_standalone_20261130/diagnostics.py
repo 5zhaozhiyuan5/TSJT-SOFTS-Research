@@ -44,7 +44,7 @@ def stats(values, prefix):
 @torch.no_grad()
 def param_state(model, group_vectors=False):
     out={}
-    groups={"node_prompt":[],"temporal_prompt":[],"shared_prompt":[],"routing_experts":[],"backbone":[],"other":[]}
+    groups={"node_prompt":[],"temporal_prompt":[],"shared_prompt":[],"dynamic_prompt":[],"routing_experts":[],"backbone":[],"other":[]}
     for name,p in model.named_parameters():
         if name.startswith("parametrizations.node_emb.original") or name=="node_emb":
             group="node_prompt"
@@ -52,6 +52,8 @@ def param_state(model, group_vectors=False):
             group="temporal_prompt"
         elif name=="shared_embed":
             group="shared_prompt"
+        elif name.startswith("dynamic_prompt."):
+            group="dynamic_prompt"
         elif "parametrizations.node_emb.0." in name:
             group="routing_experts"
         elif name.startswith(("conv.","st_module.","regression_layer.")):
@@ -77,7 +79,8 @@ def prompt_snapshot(model):
     result={}
     for name,p in model.named_parameters():
         if p.requires_grad and (name=="node_emb" or name=="shared_embed" or
-                               name.startswith("t_emb.") or "parametrizations.node_emb" in name):
+                               name.startswith("t_emb.") or name.startswith("dynamic_prompt.") or
+                               "parametrizations.node_emb" in name):
             result[name]=p.detach().float().cpu().clone()
     return result
 
@@ -94,6 +97,7 @@ def prompt_change(before,model):
         if name=="node_emb" or "parametrizations.node_emb.original" in name:group="node"
         elif name.startswith("t_emb."):group="time"
         elif "parametrizations.node_emb.0" in name:group="experts"
+        elif name.startswith("dynamic_prompt."):group="dynamic_prompt"
         else:group="shared"
         by_group[group]=by_group.get(group,0.)+val
     return {"prompt_delta_l2":math.sqrt(sq),
@@ -107,6 +111,7 @@ def gradients(model):
         if not p.requires_grad:continue
         if name=="node_emb" or "parametrizations.node_emb.original" in name:group="node"
         elif name.startswith("t_emb."):group="temporal"
+        elif name.startswith("dynamic_prompt."):group="dynamic_prompt"
         elif "parametrizations.node_emb.0." in name:group="experts"
         else:group="shared"
         if p.grad is None:continue
