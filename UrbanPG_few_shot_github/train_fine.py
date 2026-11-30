@@ -27,6 +27,13 @@ parser.add_argument("--augmented_pt", default=None,
                     help="ReAugment synthetic training tensor file; omit for original UrbanPG.")
 parser.add_argument("--aug_weight", type=float, default=0.25,
                     help="Relative MAE weight of generated labels (real labels weight=1).")
+parser.add_argument("--synthetic_ratio", type=float, default=0.25,
+                    help="Fraction of synthetic windows sampled in training steps (0..1).")
+parser.add_argument("--steps_per_epoch", type=int, default=32,
+                    help="Number of optimizer updates each epoch; 32 matches 509/16 baseline.")
+parser.add_argument("--seed", type=int, default=6666)
+parser.add_argument("--workers", type=int, default=0,
+                    help="Set 0 for deterministic experimental sampling.")
 parser.add_argument("--pretrained_weights_path",
                     default="./logs/2025-07-09-15:55:06-pre_train/best_model.pth",
                     help="Source-domain pretrained UrbanPG backbone checkpoint.")
@@ -174,13 +181,63 @@ class TaggedDataset(torch.utils.data.Dataset):
         return x, y, self.synthetic
 
 
+class FixedMixBatchSampler(torch.utils.data.Sampler):
+    """Exactly steps_per_epoch steps, controlled real/synthetic counts per step.
+
+    Synthetic indices follow real indices in ConcatDataset. Sample with replacement;
+    this makes the update budget constant across all experimental arms.
+    """
+    def __init__(self, real_count, synthetic_count, batch_size, steps, ratio, seed):
+        if real_count < 1 or steps < 1 or batch_size < 1:
+            raise ValueError("Invalid training sampler dimensions")
+        if not 0 <= ratio < 1 or (ratio > 0 and synthetic_count < 1):
+            raise ValueError("Invalid requested synthetic ratio")
+        self.real_count, self.synthetic_count = real_count, synthetic_count
+        self.batch_size, self.steps, self.ratio, self.seed = batch_size, steps, ratio, seed
+        self.epoch = 0
+
+    def __len__(self):
+        return self.steps
+
+    def set_epoch(self, epoch):
+        self.epoch = int(epoch)
+
+    def __iter__(self):
+        rng = np.random.default_rng(self.seed + self.epoch)
+        # Deterministic fractional allocation across batches rather than integer rounding per batch.
+        total_synth = round(self.steps * self.batch_size * self.ratio)
+        assignment = np.array([1] * total_synth + [0] * (self.steps * self.batch_size - total_synth))
+        rng.shuffle(assignment)
+        for step in range(self.steps):
+            selected = assignment[step * self.batch_size:(step + 1) * self.batch_size]
+            real_n = int(np.sum(selected == 0))
+            synth_n = int(np.sum(selected == 1))
+            indices = list(rng.integers(0, self.real_count, size=real_n))
+            indices += list(self.real_count + rng.integers(0, self.synthetic_count, size=synth_n))
+            rng.shuffle(indices)
+            yield [int(v) for v in indices]
+
+
+def build_fixed_loader(original_loader, synthetic_dataset, batch_size):
+    real_ds = TaggedDataset(original_loader.dataset, synthetic=False)
+    if synthetic_dataset is None:
+        combined = real_ds
+        count = 0
+        ratio = 0.0
+    else:
+        combined = torch.utils.data.ConcatDataset([real_ds, TaggedDataset(synthetic_dataset, synthetic=True)])
+        count = len(synthetic_dataset)
+        ratio = args.synthetic_ratio
+    sampler = FixedMixBatchSampler(len(real_ds), count, batch_size,
+                                   args.steps_per_epoch, ratio, args.seed)
+    return torch.utils.data.DataLoader(combined, batch_sampler=sampler,
+                                       num_workers=args.workers), sampler
+
+
 def append_reaugment_training_samples(original_loader, payload_path, nodes, seq_len, horizon, batch_size):
     """Load generated TRAIN samples; never modify validation/test datasets."""
     if not 0 <= args.aug_weight <= 1:
         raise ValueError("--aug_weight must be between 0 and 1")
-    if args.aug_weight == 0:
-        print("[ReAugment] aug_weight=0: synthetic data disabled (official training).")
-        return original_loader
     payload = torch.load(payload_path, map_location="cpu", weights_only=True)
     if not isinstance(payload, dict) or "x" not in payload or "y" not in payload:
         raise ValueError("ReAugment artifact must contain 'x' and 'y' tensors.")
@@ -204,18 +261,15 @@ def append_reaugment_training_samples(original_loader, payload_path, nodes, seq_
         raise ValueError("Generated time-of-day must stay in [0,1).")
     if (x[..., 2] < 0).any() or (x[..., 2] > 6).any() or not torch.allclose(x[..., 2], x[..., 2].round()):
         raise ValueError("Generated weekdays must be integer 0..6.")
-    data = torch.utils.data.ConcatDataset([
-        TaggedDataset(original_loader.dataset, synthetic=False),
-        TaggedDataset(torch.utils.data.TensorDataset(x.float(), y.float()), synthetic=True),
-    ])
-    print(f"[ReAugment] real={len(original_loader.dataset)}, synthetic={len(x)}, "
-          f"weight={args.aug_weight}; validation/test unchanged.")
-    return torch.utils.data.DataLoader(
-        data, batch_size=batch_size, shuffle=True, num_workers=4, drop_last=False)
+    print(f"[ReAugment] real={len(original_loader.dataset)}, synthetic_pool={len(x)}, "
+          f"sampling_ratio={args.synthetic_ratio}, aug_weight={args.aug_weight}; validation/test unchanged.")
+    return build_fixed_loader(original_loader,
+                              torch.utils.data.TensorDataset(x.float(), y.float()),
+                              batch_size)
 
 
 def main():
-    seed_it(6666)
+    seed_it(args.seed)
     print("当前进程ID:", os.getpid())
     
     data = args.data
@@ -237,12 +291,13 @@ def main():
     train_loader, valid_loader, test_loader, scaler = util.load_data_with_dataloader(
         args.data, args.batch_size, args.input_len, args.output_len, args.batch_size, args.batch_size
     )
-    if args.augmented_pt:
-        train_loader = append_reaugment_training_samples(
+    if args.augmented_pt and args.aug_weight > 0 and args.synthetic_ratio > 0:
+        train_loader, train_sampler = append_reaugment_training_samples(
             train_loader, args.augmented_pt, args.num_nodes, args.input_len,
             args.output_len, args.batch_size)
+    else:
+        train_loader, train_sampler = build_fixed_loader(train_loader, None, args.batch_size)
     loss = 9999999
-    test_log = 999999
     epochs_since_best_mae = 0
     path = args.save + data + "/"
 
@@ -253,6 +308,8 @@ def main():
     test_result = []
 
     print(args)
+    if args.augmented_pt and args.synthetic_ratio > 0 and args.aug_weight <= 0:
+        raise ValueError("Positive synthetic ratio requires positive aug_weight")
 
     if not os.path.exists(path):
         os.makedirs(path)
@@ -274,6 +331,7 @@ def main():
     print("start training...", flush=True)
 
     for i in range(1, args.epochs + 1):
+        train_sampler.set_epoch(i)
         # train
         train_loss = []
         train_mape = []
@@ -372,87 +430,15 @@ def main():
             flush=True,
         )
 
+        # Selection uses validation only: never evaluate or select on test during training.
         if mvalid_loss < loss:
-            print("###Update tasks appear###")
-            if i < 50:
-                # It is not necessary to print the results of the test set when epoch is less than 50, because the model has not yet converged.
-                loss = mvalid_loss
-                torch.save(engine.model.state_dict(), path + "best_model.pth")
-                bestid = i
-                epochs_since_best_mae = 0
-                print("Updating! Valid Loss:", mvalid_loss, end=", ")
-                print("epoch: ", i)
-
-            elif i > 50:
-                outputs = []
-                test_labels = []
-
-                for iter, (x, y) in enumerate(test_loader):
-                    testx = x.to(device)
-                    with torch.no_grad():
-                        preds = engine.model(testx)
-                    outputs.append(preds.squeeze())
-                    test_labels.append(y.squeeze())
-
-                realy = torch.cat(test_labels, dim=0).to(device)
-
-                yhat = torch.cat(outputs, dim=0)
-                yhat = yhat[: realy.size(0), ...]
-
-                amae = []
-                amape = []
-                awmape = []
-                armse = []
-                test_m = []
-
-                for j in range(args.output_len):
-                    pred = scaler.inverse_transform(yhat[:, j, :])
-                    real = scaler.inverse_transform(realy[:, j, :])
-                    # real = realy[:, :, j]
-                    metrics = util.metric(pred, real)
-                    log = "Evaluate best model on test data for horizon {:d}, Test MAE: {:.4f}, Test RMSE: {:.4f}, Test MAPE: {:.4f}, Test WMAPE: {:.4f}"
-                    print(
-                        log.format(
-                            j + 1, metrics[0], metrics[2], metrics[1], metrics[3]
-                        )
-                    )
-
-                    test_m = dict(
-                        test_loss=np.mean(metrics[0]),
-                        test_rmse=np.mean(metrics[2]),
-                        test_mape=np.mean(metrics[1]),
-                        test_wmape=np.mean(metrics[3]),
-                    )
-                    test_m = pd.Series(test_m)
-
-                    amae.append(metrics[0])
-                    amape.append(metrics[1])
-                    armse.append(metrics[2])
-                    awmape.append(metrics[3])
-
-                log = "On average over 12 horizons, Test MAE: {:.4f}, Test RMSE: {:.4f}, Test MAPE: {:.4f}, Test WMAPE: {:.4f}"
-                print(
-                    log.format(
-                        np.mean(amae), np.mean(armse), np.mean(amape), np.mean(awmape)
-                    )
-                )
-
-                if np.mean(amae) < test_log:
-                    test_log = np.mean(amae)
-                    loss = mvalid_loss
-                    torch.save(engine.model.state_dict(), path + "best_model.pth")
-                    epochs_since_best_mae = 0
-                    print("Test low! Updating! Test Loss:", np.mean(amae), end=", ")
-                    print("Test low! Updating! Valid Loss:", mvalid_loss, end=", ")
-                    bestid = i
-                    print("epoch: ", i)
-                else:
-                    epochs_since_best_mae += 1
-                    print("No update")
-
+            loss = mvalid_loss
+            bestid = i
+            epochs_since_best_mae = 0
+            torch.save(engine.model.state_dict(), path + "best_model.pth")
+            print(f"[CHECKPOINT] best_val_mae={loss:.6f} epoch={bestid}")
         else:
             epochs_since_best_mae += 1
-            print("No update")
 
         train_csv = pd.DataFrame(result)
         train_csv.round(8).to_csv(f"{path}/train.csv")
@@ -468,7 +454,7 @@ def main():
     print("The epoch of the best result：", bestid)
     print("The valid loss of the best model", str(round(his_loss[bestid - 1], 4)))
 
-    engine.model.load_state_dict(torch.load(path + "best_model.pth"))
+    engine.model.load_state_dict(torch.load(path + "best_model.pth", map_location=device, weights_only=True))
     
     outputs = []
     test_labels = []
