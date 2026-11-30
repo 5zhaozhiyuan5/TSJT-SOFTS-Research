@@ -1,0 +1,68 @@
+[split] support=383, embargo=24, query=102, nodes=211 (TRAIN only)
+[zoo-fold1] epoch 1/5 loss=0.148200
+[zoo-fold1] epoch 2/5 loss=0.108519
+[zoo-fold1] epoch 3/5 loss=0.096936
+[zoo-fold1] epoch 4/5 loss=0.090080
+[zoo-fold1] epoch 5/5 loss=0.089353
+[zoo-fold2] epoch 1/5 loss=0.163001
+[zoo-fold2] epoch 2/5 loss=0.110684
+[zoo-fold2] epoch 3/5 loss=0.105392
+[zoo-fold2] epoch 4/5 loss=0.094664
+[zoo-fold2] epoch 5/5 loss=0.091157
+[zoo-fold3] epoch 1/5 loss=0.152921
+[zoo-fold3] epoch 2/5 loss=0.111552
+[zoo-fold3] epoch 3/5 loss=0.099895
+[zoo-fold3] epoch 4/5 loss=0.096598
+[zoo-fold3] epoch 5/5 loss=0.091971
+[anchor] collected losses from zoo model 1/3
+[anchor] collected losses from zoo model 2/3
+[anchor] collected losses from zoo model 3/3
+[anchor] selected 191/383 samples (top 0.50)
+[anchor-diagnostics] {"count": 191, "variance_mean": 0.00016370123194064945, "variance_std": 0.0003419485001359135, "variance_min": 5.506250545295188e-06, "variance_p50": 3.9822083635954186e-05, "variance_p90": 0.0004109178262297064, "variance_max": 0.002634103409945965}
+[vmae] epoch 1/10 loss=6.516858 steps=11
+[vmae] epoch 2/10 loss=2.109093 steps=11
+[vmae] epoch 3/10 loss=1.028221 steps=11
+[vmae] epoch 4/10 loss=0.649202 steps=11
+[vmae] epoch 5/10 loss=0.506691 steps=11
+[vmae] epoch 6/10 loss=0.429085 steps=11
+[vmae] epoch 7/10 loss=0.382628 steps=11
+[vmae] epoch 8/10 loss=0.348346 steps=11
+[vmae] epoch 9/10 loss=0.322850 steps=11
+[vmae] epoch 10/10 loss=0.300016 steps=11
+[timing] vmae_train_seconds=19.543
+[reward] {"call": 1, "grpo_step": 1, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.500022828578949, "zoo_std": 3.216120967408642e-05, "mixed_mean": 0.500022828578949, "mixed_std": 3.216120967408642e-05, "mixed_min": 0.5000001788139343, "mixed_max": 0.5001161694526672, "feedback": {}, "elapsed_s": 29.66}
+[grpo-step] {"epoch": 1, "step": 1, "mode": "zoo", "group_size": 4, "policy_loss": 79.181396484375, "reward_mean": 0.5000249147415161, "reward_std": 4.0451162931276485e-05, "reward_group_std_mean": 6.710606157867005e-06, "reward_group_std_lt_1e5": 0.8125, "advantage_std": 0.6870381832122803, "advantage_abs_mean": 0.5645520687103271, "log_prob_mean": -48527.59765625, "prior_grad_norm": 168.04153541070707, "cuda_peak_allocated_bytes": 541537280, "elapsed_s": 29.84}
+[reward] {"call": 11, "grpo_step": 3, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.5000367760658264, "zoo_std": 5.427105134003796e-05, "mixed_mean": 0.5000367760658264, "mixed_std": 5.427105134003796e-05, "mixed_min": 0.5000001192092896, "mixed_max": 0.5002073645591736, "feedback": {}, "elapsed_s": 30.0}
+[reward] {"call": 21, "grpo_step": 6, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.5000935792922974, "zoo_std": 0.0002704158250708133, "mixed_mean": 0.5000935792922974, "mixed_std": 0.0002704158250708133, "mixed_min": 0.5000001192092896, "mixed_max": 0.5011327862739563, "feedback": {}, "elapsed_s": 30.48}
+[reward] {"call": 31, "grpo_step": 8, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.5000600218772888, "zoo_std": 7.782730972394347e-05, "mixed_mean": 0.5000600218772888, "mixed_std": 7.782730972394347e-05, "mixed_min": 0.5000013709068298, "mixed_max": 0.5002729892730713, "feedback": {}, "elapsed_s": 30.81}
+[reward] {"call": 41, "grpo_step": 11, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.500153660774231, "zoo_std": 0.00023754769063089043, "mixed_mean": 0.500153660774231, "mixed_std": 0.00023754769063089043, "mixed_min": 0.5000000596046448, "mixed_max": 0.5009479522705078, "feedback": {}, "elapsed_s": 31.18}
+[grpo-step] {"epoch": 1, "step": 11, "mode": "zoo", "group_size": 4, "policy_loss": -78.3623046875, "reward_mean": 0.5001522898674011, "reward_std": 0.00023297757434193045, "reward_group_std_mean": 2.8057833333150484e-05, "reward_group_std_lt_1e5": 0.5, "advantage_std": 0.825258731842041, "advantage_abs_mean": 0.6898362040519714, "log_prob_mean": -48040.53125, "prior_grad_norm": 225.29616570346184, "cuda_peak_allocated_bytes": 541537280, "elapsed_s": 31.39}
+[grpo] epoch 1/5 policy_loss=16.890664
+[reward] {"call": 51, "grpo_step": 13, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.5002999305725098, "zoo_std": 0.0003447453782428056, "mixed_mean": 0.5002999305725098, "mixed_std": 0.0003447453782428056, "mixed_min": 0.5000051856040955, "mixed_max": 0.5011815428733826, "feedback": {}, "elapsed_s": 31.55}
+[reward] {"call": 61, "grpo_step": 16, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.5001477003097534, "zoo_std": 0.00025018880842253566, "mixed_mean": 0.5001477003097534, "mixed_std": 0.00025018880842253566, "mixed_min": 0.5000031590461731, "mixed_max": 0.5009499788284302, "feedback": {}, "elapsed_s": 32.03}
+[reward] {"call": 71, "grpo_step": 18, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.5002632141113281, "zoo_std": 0.0004524836258497089, "mixed_mean": 0.5002632141113281, "mixed_std": 0.0004524836258497089, "mixed_min": 0.5000017881393433, "mixed_max": 0.5016645193099976, "feedback": {}, "elapsed_s": 32.33}
+[reward] {"call": 81, "grpo_step": 21, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.5001543164253235, "zoo_std": 0.00016949870041571558, "mixed_mean": 0.5001543164253235, "mixed_std": 0.00016949870041571558, "mixed_min": 0.500003457069397, "mixed_max": 0.500484824180603, "feedback": {}, "elapsed_s": 32.87}
+[grpo-step] {"epoch": 2, "step": 21, "mode": "zoo", "group_size": 4, "policy_loss": -167.90478515625, "reward_mean": 0.5001581907272339, "reward_std": 0.00018249021377414465, "reward_group_std_mean": 1.6153211618075147e-05, "reward_group_std_lt_1e5": 0.5625, "advantage_std": 0.8012706637382507, "advantage_abs_mean": 0.6607226133346558, "log_prob_mean": -47379.78125, "prior_grad_norm": 207.7717354455001, "cuda_peak_allocated_bytes": 541537280, "elapsed_s": 32.9}
+[grpo] epoch 2/5 policy_loss=-23.515686
+[reward] {"call": 91, "grpo_step": 23, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.5004115104675293, "zoo_std": 0.0008987482287921011, "mixed_mean": 0.5004115104675293, "mixed_std": 0.0008987482287921011, "mixed_min": 0.5000091195106506, "mixed_max": 0.5029168128967285, "feedback": {}, "elapsed_s": 33.2}
+[reward] {"call": 101, "grpo_step": 26, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.5004545450210571, "zoo_std": 0.0007318506250157952, "mixed_mean": 0.5004545450210571, "mixed_std": 0.0007318506250157952, "mixed_min": 0.5000243782997131, "mixed_max": 0.5024420619010925, "feedback": {}, "elapsed_s": 33.61}
+[reward] {"call": 111, "grpo_step": 28, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.5004445314407349, "zoo_std": 0.0007545477128587663, "mixed_mean": 0.5004445314407349, "mixed_std": 0.0007545477128587663, "mixed_min": 0.500001072883606, "mixed_max": 0.5031020641326904, "feedback": {}, "elapsed_s": 33.92}
+[reward] {"call": 121, "grpo_step": 31, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.5004521608352661, "zoo_std": 0.0007608476444147527, "mixed_mean": 0.5004521608352661, "mixed_std": 0.0007608476444147527, "mixed_min": 0.5, "mixed_max": 0.5024458169937134, "feedback": {}, "elapsed_s": 34.41}
+[grpo-step] {"epoch": 3, "step": 31, "mode": "zoo", "group_size": 4, "policy_loss": -34.990478515625, "reward_mean": 0.5004458427429199, "reward_std": 0.0007252144278027117, "reward_group_std_mean": 2.7516494810697623e-05, "reward_group_std_lt_1e5": 0.4375, "advantage_std": 0.8685706257820129, "advantage_abs_mean": 0.7252271175384521, "log_prob_mean": -45643.1484375, "prior_grad_norm": 264.38823043184004, "cuda_peak_allocated_bytes": 541537280, "elapsed_s": 34.57}
+[reward] {"call": 131, "grpo_step": 33, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.5005816221237183, "zoo_std": 0.0007629819447174668, "mixed_mean": 0.5005816221237183, "mixed_std": 0.0007629819447174668, "mixed_min": 0.5000028014183044, "mixed_max": 0.5026366114616394, "feedback": {}, "elapsed_s": 34.75}
+[grpo] epoch 3/5 policy_loss=50.900013
+[reward] {"call": 141, "grpo_step": 36, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.500801146030426, "zoo_std": 0.001177652389742434, "mixed_mean": 0.500801146030426, "mixed_std": 0.001177652389742434, "mixed_min": 0.5000019073486328, "mixed_max": 0.5038700699806213, "feedback": {}, "elapsed_s": 35.28}
+[reward] {"call": 151, "grpo_step": 38, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.5007985830307007, "zoo_std": 0.0011096176458522677, "mixed_mean": 0.5007985830307007, "mixed_std": 0.0011096176458522677, "mixed_min": 0.5000093579292297, "mixed_max": 0.5038262605667114, "feedback": {}, "elapsed_s": 35.6}
+[reward] {"call": 161, "grpo_step": 41, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.5012403726577759, "zoo_std": 0.0018104673363268375, "mixed_mean": 0.5012403726577759, "mixed_std": 0.0018104673363268375, "mixed_min": 0.5000151991844177, "mixed_max": 0.5051745772361755, "feedback": {}, "elapsed_s": 35.97}
+[grpo-step] {"epoch": 4, "step": 41, "mode": "zoo", "group_size": 4, "policy_loss": 30.23779296875, "reward_mean": 0.5012474060058594, "reward_std": 0.0018126630457118154, "reward_group_std_mean": 3.7612368032569066e-05, "reward_group_std_lt_1e5": 0.5, "advantage_std": 0.894126296043396, "advantage_abs_mean": 0.7655909657478333, "log_prob_mean": -47292.25, "prior_grad_norm": 235.97250907361544, "cuda_peak_allocated_bytes": 541537280, "elapsed_s": 36.18}
+[reward] {"call": 171, "grpo_step": 43, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.500563383102417, "zoo_std": 0.0010228310711681843, "mixed_mean": 0.500563383102417, "mixed_std": 0.0010228310711681843, "mixed_min": 0.5000126957893372, "mixed_max": 0.5043647885322571, "feedback": {}, "elapsed_s": 36.34}
+[grpo] epoch 4/5 policy_loss=5.640325
+[reward] {"call": 181, "grpo_step": 46, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.5008251667022705, "zoo_std": 0.0013631187612190843, "mixed_mean": 0.5008251667022705, "mixed_std": 0.0013631187612190843, "mixed_min": 0.5000119209289551, "mixed_max": 0.5049905180931091, "feedback": {}, "elapsed_s": 36.81}
+[reward] {"call": 191, "grpo_step": 48, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.5007776021957397, "zoo_std": 0.0012055515544489026, "mixed_mean": 0.5007776021957397, "mixed_std": 0.0012055515544489026, "mixed_min": 0.5000242590904236, "mixed_max": 0.505134642124176, "feedback": {}, "elapsed_s": 37.14}
+[reward] {"call": 201, "grpo_step": 51, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.500758945941925, "zoo_std": 0.000750384817365557, "mixed_mean": 0.500758945941925, "mixed_std": 0.000750384817365557, "mixed_min": 0.500027596950531, "mixed_max": 0.5024816393852234, "feedback": {}, "elapsed_s": 37.52}
+[grpo-step] {"epoch": 5, "step": 51, "mode": "zoo", "group_size": 4, "policy_loss": -7.54931640625, "reward_mean": 0.5007761716842651, "reward_std": 0.0007504710811190307, "reward_group_std_mean": 2.5994695533881895e-05, "reward_group_std_lt_1e5": 0.25, "advantage_std": 0.9174360036849976, "advantage_abs_mean": 0.7887759804725647, "log_prob_mean": -46859.4296875, "prior_grad_norm": 258.6668126524104, "cuda_peak_allocated_bytes": 541537280, "elapsed_s": 37.71}
+[reward] {"call": 211, "grpo_step": 53, "mode": "zoo", "gain_weight": 0.0, "gain": 0.0, "zoo_mean": 0.5013522505760193, "zoo_std": 0.0019366819178685546, "mixed_mean": 0.5013522505760193, "mixed_std": 0.0019366819178685546, "mixed_min": 0.5000264048576355, "mixed_max": 0.5052874684333801, "feedback": {}, "elapsed_s": 37.93}
+[grpo] epoch 5/5 policy_loss=5.187966
+[grpo-summary] {"steps": 55, "mode": "zoo", "prior_parameter_delta_l2": 4.182568148823548, "prior_initial_norm_l2": 52.764586628194, "relative_delta": 0.07926847183122956, "elapsed_s": 38.3}
+[generated-quality] {"history_mean": 0.16688737273216248, "history_std": 1.0932108163833618, "history_min": -3.392179012298584, "history_max": 6.790555000305176, "future_mean": 0.33489328622817993, "future_std": 1.1043823957443237, "future_min": -1.766369104385376, "future_max": 8.054084777832031, "boundary_jump_mean": 0.15891648828983307, "boundary_jump_p99": 1.0546072721481323, "sample_count": 766, "temperature": 1.0}
+[saved] experiments/reaugment_promptgain_20261130/outputs/CAD5_few_shot/seed6666/E1/synthetic.pt: x=(766, 12, 211, 3) y=(766, 12, 211, 1)

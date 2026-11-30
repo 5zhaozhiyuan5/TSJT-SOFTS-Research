@@ -1,0 +1,13 @@
+{
+  "source": "ICML2026 ReAugment adapted for UrbanPG",
+  "train_only": true,
+  "query_embargo_windows": 24,
+  "num_synthetic": 766,
+  "num_support": 383,
+  "num_feedback_query": 102,
+  "prompt_gain_weight": 0.0,
+  "reward_mode": "zoo",
+  "generation_temperature": 1.0,
+  "seed": 6666,
+  "data_dir": "./data/CAD5_few_shot"
+}

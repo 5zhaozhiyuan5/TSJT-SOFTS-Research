@@ -1,0 +1,8 @@
+{
+  "steps": 55,
+  "mode": "zoo",
+  "prior_parameter_delta_l2": 4.182568148823548,
+  "prior_initial_norm_l2": 52.764586628194,
+  "relative_delta": 0.07926847183122956,
+  "elapsed_s": 38.3
+}
