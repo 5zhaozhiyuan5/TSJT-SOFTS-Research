@@ -47,6 +47,10 @@ class UrbanPGPromptZooReAugment(UrbanPGReAugment):
         model = UrbanPG(self.device, 3, 256, self.fewshot_tensors[0].shape[-1],
                         12, 12, .1, shared).to(self.device)
         model.train()
+        # Do not update pretrained running statistics during prompt-only adaptation.
+        model.conv.eval()
+        model.st_module.eval()
+        model.regression_layer.eval()
         trainable = [(name, p) for name,p in model.named_parameters() if p.requires_grad]
         # Guard against unintentionally fine-tuning the shared source backbone.
         if not trainable or any(name.startswith(("conv.", "st_module.", "regression_layer."))
@@ -84,6 +88,9 @@ class UrbanPGPromptZooReAugment(UrbanPGReAugment):
             history = []
             for epoch in range(self.cfg.zoo_epochs):
                 model.train()
+                model.conv.eval()
+                model.st_module.eval()
+                model.regression_layer.eval()
                 losses = []
                 for bx,by,bxm,_ in loader:
                     bx,by,bxm = bx.to(self.device),by.to(self.device),bxm.to(self.device)
@@ -165,6 +172,17 @@ class UrbanPGPromptZooReAugment(UrbanPGReAugment):
         (self._metrics_dir/"reward_calibration.json").write_text(
             json.dumps(stats,indent=2),encoding="utf8")
         print("[reward-calibration] "+json.dumps(stats),flush=True)
+
+    def generate(self,save_to):
+        payload=super().generate(save_to)
+        payload["meta"]["arm"]=self.arm
+        payload["meta"]["zoo_kind"]="UrbanPG frozen-backbone prompt-only"
+        payload["meta"]["reward_recipe"]=("original_zoo" if self.arm=="H1"
+                                            else "zoo_plus_difficulty_fidelity")
+        torch.save(payload,save_to)
+        Path(save_to).with_suffix(".json").write_text(
+            json.dumps(payload["meta"],ensure_ascii=False,indent=2),encoding="utf8")
+        return payload
 
     def _zoo_variance_reward(self,generated_sequence,original_sequence,
                              x_mark,y_mark,y_target):
