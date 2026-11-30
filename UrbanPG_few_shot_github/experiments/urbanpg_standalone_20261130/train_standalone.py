@@ -218,6 +218,13 @@ class trainer:
         mape = util.MAPE_torch(predict, real, 0.0).item()
         rmse = util.RMSE_torch(predict, real, 0.0).item()
         wmape = util.WMAPE_torch(predict, real, 0.0).item()
+        with torch.no_grad():
+            valid = ~torch.isclose(real,torch.zeros_like(real),atol=5e-5,rtol=0.)
+            err=(predict-real).abs()
+            numer=(err*valid.float()).sum(dim=(0,2,3))
+            denom=valid.float().sum(dim=(0,2,3)).clamp_min(1.)
+            self.last_validation_horizon_mae=(numer/denom).detach().cpu().tolist()
+            self.last_validation_horizon_count=denom.detach().cpu().tolist()
         return loss.item(), mape, rmse, wmape
 
 
@@ -481,6 +488,8 @@ def main():
         valid_mape = []
         valid_wmape = []
         valid_rmse = []
+        horizon_sum=np.zeros(args.output_len,dtype=np.float64)
+        horizon_count=np.zeros(args.output_len,dtype=np.float64)
 
         s1 = time.time()
         for iter, (x, y) in enumerate(valid_loader):
@@ -491,6 +500,9 @@ def main():
             valid_mape.append(metrics[1])
             valid_rmse.append(metrics[2])
             valid_wmape.append(metrics[3])
+            count=np.asarray(engine.last_validation_horizon_count)
+            horizon_sum+=np.asarray(engine.last_validation_horizon_mae)*count
+            horizon_count+=count
 
         s2 = time.time()
 
@@ -509,6 +521,14 @@ def main():
         mvalid_rmse = np.mean(valid_rmse)
 
         his_loss.append(mvalid_loss)
+        per_horizon_val=(horizon_sum/np.maximum(horizon_count,1)).tolist()
+        append_jsonl(os.path.join(path,"validation_horizons.jsonl"),
+                     {"epoch":i,"method":args.standalone,
+                      "mae_each_horizon":per_horizon_val,
+                      "valid_target_counts":horizon_count.astype(int).tolist(),
+                      "mae_short_h1_h3":float(np.mean(per_horizon_val[:3])),
+                      "mae_medium_h4_h6":float(np.mean(per_horizon_val[3:6])),
+                      "mae_long_h7_h12":float(np.mean(per_horizon_val[6:]))})
         change=prompt_change(epoch_before,engine.model)
         params=param_state(engine.model)
         step_grad_stats=stats(train_grad_norm,"epoch_grad_norm")
@@ -592,6 +612,12 @@ def main():
 
         # Selection uses validation only: never evaluate or select on test during training.
         if mvalid_loss < loss:
+            append_jsonl(os.path.join(path,"checkpoint_events.jsonl"),
+                         {"epoch":i,"event":"best_validation_improved",
+                          "previous_best_validation_mae":None if loss>1e6 else float(loss),
+                          "new_best_validation_mae":float(mvalid_loss),
+                          "prompt_change":change,
+                          "method":args.standalone})
             loss = mvalid_loss
             bestid = i
             epochs_since_best_mae = 0
@@ -673,6 +699,12 @@ def main():
 
     test_csv = pd.DataFrame(test_result)
     test_csv.round(8).to_csv(f"{path}/test.csv")
+    with open(os.path.join(path,"test_horizons.json"),"w",encoding="utf8") as out:
+        json.dump({"method":args.standalone,"best_epoch":bestid,
+                   "mae_each_horizon":[float(v) for v in amae],
+                   "rmse_each_horizon":[float(v) for v in armse],
+                   "mape_each_horizon":[float(v) for v in amape],
+                   "wmape_each_horizon":[float(v) for v in awmape]},out,indent=2,allow_nan=False)
     with open(os.path.join(path, "final_summary.json"), "w", encoding="utf8") as stream:
         json.dump({"best_epoch": bestid, "best_validation_mae": float(loss),
                    "test_mae": float(np.mean(amae)), "test_rmse": float(np.mean(armse)),
