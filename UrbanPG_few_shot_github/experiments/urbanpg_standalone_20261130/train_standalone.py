@@ -270,40 +270,6 @@ def build_fixed_loader(original_loader, synthetic_dataset, batch_size):
                                        num_workers=args.workers), sampler
 
 
-def append_reaugment_training_samples(original_loader, payload_path, nodes, seq_len, horizon, batch_size):
-    """Load generated TRAIN samples; never modify validation/test datasets."""
-    if not 0 <= args.aug_weight <= 1:
-        raise ValueError("--aug_weight must be between 0 and 1")
-    payload = torch.load(payload_path, map_location="cpu", weights_only=True)
-    if not isinstance(payload, dict) or "x" not in payload or "y" not in payload:
-        raise ValueError("ReAugment artifact must contain 'x' and 'y' tensors.")
-    source_meta = payload.get("meta", {})
-    if source_meta.get("train_only") is not True:
-        raise ValueError("Augmentation artifact must declare TRAIN-only provenance.")
-    source_name = os.path.basename(os.path.normpath(source_meta.get("data_dir", "")))
-    target_name = os.path.basename(os.path.normpath(args.data))
-    if source_name != target_name:
-        raise ValueError(f"Synthetic city {source_name} does not match target {target_name}.")
-    x, y = payload["x"], payload["y"]
-    if x.ndim != 4 or tuple(x.shape[1:]) != (seq_len, nodes, 3):
-        raise ValueError(f"Generated x has wrong shape: {tuple(x.shape)}")
-    if y.ndim != 4 or tuple(y.shape[1:]) != (horizon, nodes, 1):
-        raise ValueError(f"Generated y has wrong shape: {tuple(y.shape)}")
-    if len(x) == 0 or len(x) != len(y):
-        raise ValueError("Empty/mismatched ReAugment artifact.")
-    if not torch.isfinite(x).all() or not torch.isfinite(y).all():
-        raise ValueError("ReAugment artifact contains NaN or Inf.")
-    if (x[..., 1] < 0).any() or (x[..., 1] >= 1).any():
-        raise ValueError("Generated time-of-day must stay in [0,1).")
-    if (x[..., 2] < 0).any() or (x[..., 2] > 6).any() or not torch.allclose(x[..., 2], x[..., 2].round()):
-        raise ValueError("Generated weekdays must be integer 0..6.")
-    print(f"[ReAugment] real={len(original_loader.dataset)}, synthetic_pool={len(x)}, "
-          f"sampling_ratio={args.synthetic_ratio}, aug_weight={args.aug_weight}; validation/test unchanged.")
-    return build_fixed_loader(original_loader,
-                              torch.utils.data.TensorDataset(x.float(), y.float()),
-                              batch_size)
-
-
 def main():
     seed_it(args.seed)
     if args.augmented_pt:
@@ -331,12 +297,8 @@ def main():
     train_loader, valid_loader, test_loader, scaler = util.load_data_with_dataloader(
         args.data, args.batch_size, args.input_len, args.output_len, args.batch_size, args.batch_size
     )
-    if args.augmented_pt and args.aug_weight > 0 and args.synthetic_ratio > 0:
-        train_loader, train_sampler = append_reaugment_training_samples(
-            train_loader, args.augmented_pt, args.num_nodes, args.input_len,
-            args.output_len, args.batch_size)
-    else:
-        train_loader, train_sampler = build_fixed_loader(train_loader, None, args.batch_size)
+    # REAL target TRAIN ONLY: no generated data loader.
+    train_loader, train_sampler = build_fixed_loader(train_loader, None, args.batch_size)
     loss = 9999999
     epochs_since_best_mae = 0
     path = args.save + data + "/"
@@ -348,8 +310,6 @@ def main():
     test_result = []
 
     print(args)
-    if args.augmented_pt and args.synthetic_ratio > 0 and args.aug_weight <= 0:
-        raise ValueError("Positive synthetic ratio requires positive aug_weight")
 
     if not os.path.exists(path):
         os.makedirs(path)
