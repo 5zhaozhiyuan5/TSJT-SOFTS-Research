@@ -53,6 +53,8 @@ def main():
         summary = load_json(fine) if fine else {}
         reward = aggregate_jsonl(folder / "rewards.jsonl",
                                   ("zoo_mean", "zoo_std", "mixed_mean", "mixed_std", "gain"))
+        vmae = aggregate_jsonl(folder / "vmae_updates.jsonl",
+                               ("reconstruction_mse", "kl_loss", "total_loss", "grad_norm"))
         grpo = aggregate_jsonl(folder / "grpo_updates.jsonl",
                                ("policy_loss", "reward_std", "reward_group_std_mean",
                                 "reward_group_std_lt_1e5", "advantage_std",
@@ -62,7 +64,7 @@ def main():
         audit = load_json(folder / "audit.json")
         row = {"arm": arm, "status": "complete" if fine else "not_run_or_incomplete",
                **summary}
-        for prefix, item in (("reward", reward), ("grpo", grpo),
+        for prefix, item in (("reward", reward), ("vmae", vmae), ("grpo", grpo),
                              ("generated", generation), ("prior", prior)):
             for key, val in item.items():
                 row[prefix + "_" + key] = val
