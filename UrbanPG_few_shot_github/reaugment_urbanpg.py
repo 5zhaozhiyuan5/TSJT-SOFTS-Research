@@ -110,13 +110,44 @@ class PromptGainFeedback:
             loss.backward()
             optimizer.step()
         self.model.eval()
+        # Query gradient stays valid: prompt parameters are restored after every
+        # virtual score and never persistently updated during reward evaluation.
+        self.query_grads = self._prompt_gradients(
+            self.query[0], self.query[1], self.query[2])
 
     def _loss(self, x, y, x_mark):
         pred = self.model(urbanpg_inputs(x, x_mark), training=False).squeeze(-1)
         return (pred - y[:, -self.horizon:, :]).abs().mean()
 
-    def score(self, x_hat, y_hat, x_mark):
-        """Scaled, clipped relative query MAE gain from ONE synthetic SGD step."""
+    def _prompt_gradients(self, x, y, x_mark):
+        loss = self._loss(x, y, x_mark)
+        return torch.autograd.grad(loss, self.params, allow_unused=True)
+
+    @staticmethod
+    def _cosine_similarity(grads_a, grads_b):
+        dot = norm_a = norm_b = None
+        for ga, gb in zip(grads_a, grads_b):
+            if ga is None or gb is None:
+                continue
+            a, b = ga.detach().float(), gb.detach().float()
+            val = (a * b).sum()
+            dot = val if dot is None else dot + val
+            an = a.square().sum()
+            bn = b.square().sum()
+            norm_a = an if norm_a is None else norm_a + an
+            norm_b = bn if norm_b is None else norm_b + bn
+        if dot is None:
+            return 0.0
+        return float((dot / (norm_a.sqrt() * norm_b.sqrt() + 1e-8)).clamp(-1, 1).item())
+
+    def score(self, x_hat, y_hat, x_mark, mode="virtual"):
+        """Reward for a candidate minibatch; gradient reward is first-order proxy."""
+        if mode == "grad":
+            syn_grads = self._prompt_gradients(x_hat, y_hat, x_mark)
+            return self._cosine_similarity(syn_grads, self.query_grads)
+        if mode != "virtual":
+            raise ValueError("Unknown PromptGain score mode: " + str(mode))
+        # Scaled, clipped relative query MAE gain from ONE synthetic SGD step.
         with torch.no_grad():
             baseline = self._loss(self.query[0], self.query[1], self.query[2]).item()
         backup = [p.detach().clone() for p in self.params]
@@ -138,7 +169,9 @@ class PromptGainFeedback:
 
 class UrbanPGReAugment(ReAugmentPipeline):
     def __init__(self, config, preset, data_dir, holdout_fraction, gain_weight,
-                 pretrained_path, gain_warmup_steps, gain_batch_size):
+                 pretrained_path, gain_warmup_steps, gain_batch_size,
+                 reward_mode="zoo", generation_temperature=1.0,
+                 reward_log_path=None):
         super().__init__(config, preset)
         self.data_dir = data_dir
         self.holdout_fraction = holdout_fraction
@@ -146,6 +179,17 @@ class UrbanPGReAugment(ReAugmentPipeline):
         self.pretrained_path = pretrained_path
         self.gain_warmup_steps = gain_warmup_steps
         self.gain_batch_size = gain_batch_size
+        if reward_mode not in ("zoo", "virtual", "grad"):
+            raise ValueError("reward_mode must be zoo, virtual or grad")
+        if generation_temperature <= 0 or generation_temperature > 1:
+            raise ValueError("generation_temperature must lie in (0, 1]")
+        self.reward_mode = reward_mode
+        self.generation_temperature = float(generation_temperature)
+        self._generation_phase = False
+        self.reward_log_path = Path(reward_log_path) if reward_log_path else None
+        if self.reward_log_path:
+            self.reward_log_path.parent.mkdir(parents=True, exist_ok=True)
+            self.reward_log_path.write_text("", encoding="utf-8")
         self.prompt_feedback = None
         self.reward_calls = 0
         self.feedback_query = None
@@ -173,23 +217,55 @@ class UrbanPGReAugment(ReAugmentPipeline):
                              x_mark, y_mark, y_target):
         base = super()._zoo_variance_reward(
             generated_sequence, original_sequence, x_mark, y_mark, y_target)
-        if self.gain_weight <= 0:
-            return base
-        x_hat, y_hat, xm, _ = self._split_generated_pair(
-            generated_sequence, x_mark, y_mark, y_target)
-        gain = self.prompt_feedback.score(x_hat.detach(), y_hat.detach(), xm.detach())
+        gain = 0.0
+        if self.reward_mode != "zoo":
+            if self.prompt_feedback is None:
+                raise RuntimeError("Prompt feedback must be initialized for reward modes.")
+            x_hat, y_hat, xm, _ = self._split_generated_pair(
+                generated_sequence, x_mark, y_mark, y_target)
+            gain = self.prompt_feedback.score(
+                x_hat.detach(), y_hat.detach(), xm.detach(), mode=self.reward_mode)
         self.reward_calls += 1
+        mixed = base + self.gain_weight * gain
         if self.reward_calls % 10 == 1:
-            print(f"[prompt-gain] reward_step={self.reward_calls} "
-                  f"gain={gain:.5f}, zoo_reward={base.mean().item():.5f}")
-        return base + self.gain_weight * gain
+            print(f"[reward] mode={self.reward_mode} call={self.reward_calls} "
+                  f"gain={gain:.6f} zoo_mean={base.mean().item():.6f} "
+                  f"zoo_std={base.std(unbiased=False).item():.6f} "
+                  f"mixed_mean={mixed.mean().item():.6f}")
+            if self.reward_log_path:
+                record = {
+                    "call": self.reward_calls,
+                    "mode": self.reward_mode,
+                    "zoo_mean": base.mean().item(),
+                    "zoo_std": base.std(unbiased=False).item(),
+                    "gain": float(gain),
+                    "mixed_mean": mixed.mean().item(),
+                    "mixed_std": mixed.std(unbiased=False).item(),
+                }
+                with self.reward_log_path.open("a", encoding="utf-8") as stream:
+                    stream.write(json.dumps(record) + "\n")
+        return mixed
+
+    def _decode_with_prior_sample(self, vmae, ctx, z):
+        # E4 changes final generation only. GRPO policy/reward remain identical
+        # to E3, ensuring E4 isolates sampling temperature.
+        if self._generation_phase and self.generation_temperature != 1.0:
+            z = ctx["mu"] + self.generation_temperature * (z - ctx["mu"])
+        return super()._decode_with_prior_sample(vmae, ctx, z)
+
+    def _generate_augmented_tensors(self, vmae):
+        self._generation_phase = True
+        try:
+            return super()._generate_augmented_tensors(vmae)
+        finally:
+            self._generation_phase = False
 
     def generate(self, save_to):
         self._load_standard_splits()
         self._build_model_zoo()
         self._identify_anchor_points()
         vmae = self._train_vmae()
-        if self.gain_weight > 0:
+        if self.reward_mode != "zoo" and self.gain_weight > 0:
             self.prompt_feedback = PromptGainFeedback(
                 pretrained_path=self.pretrained_path, device=self.device,
                 support=self.fewshot_tensors, query=self.feedback_query,
@@ -214,6 +290,8 @@ class UrbanPGReAugment(ReAugmentPipeline):
                 "num_support": int(self.fewshot_tensors[0].shape[0]),
                 "num_feedback_query": int(self.feedback_query[0].shape[0]),
                 "prompt_gain_weight": self.gain_weight,
+                "reward_mode": self.reward_mode,
+                "generation_temperature": self.generation_temperature,
                 "seed": self.cfg.seed,
                 "data_dir": str(self.data_dir),
             },
@@ -247,7 +325,13 @@ def parse_args():
     p.add_argument("--augmentation_multiplier", type=float, default=2.0)
     p.add_argument("--holdout_fraction", type=float, default=0.2)
     p.add_argument("--gain_weight", type=float, default=0.2,
-                   help="Set 0 to run the original ReAugment reward (ablation).")
+                   help="Weight of virtual/grad prompt feedback relative to ReAugment zoo reward.")
+    p.add_argument("--reward_mode", choices=("zoo", "virtual", "grad"), default="zoo",
+                   help="zoo=original, virtual=one-step PromptGain, grad=gradient agreement.")
+    p.add_argument("--generation_temperature", type=float, default=1.0,
+                   help="Scale latent sampling noise during final synthetic generation only.")
+    p.add_argument("--reward_log_path", default=None,
+                   help="Optional JSONL reward diagnostics; GRPO loss remains in stdout.")
     p.add_argument("--gain_warmup_steps", type=int, default=8)
     p.add_argument("--gain_batch_size", type=int, default=8)
     p.add_argument("--d_model", type=int, default=128)
@@ -260,6 +344,8 @@ if __name__ == "__main__":
     args = parse_args()
     if not 0 < args.holdout_fraction < 0.5:
         raise ValueError("--holdout_fraction must be between 0 and 0.5")
+    if args.reward_mode != "zoo" and args.gain_weight <= 0:
+        raise ValueError("Prompt rewards require positive --gain_weight")
     if args.input_len != 12 or args.output_len != 12:
         raise ValueError("Current UrbanPG bridge supports the official 12-to-12 setup.")
     cfg = ReAugmentConfig(
@@ -277,5 +363,8 @@ if __name__ == "__main__":
     preset = DatasetPreset("UrbanPG", "custom", str(args.data), "", "t")
     runner = UrbanPGReAugment(
         cfg, preset, args.data, args.holdout_fraction, args.gain_weight,
-        args.pretrained_weights_path, args.gain_warmup_steps, args.gain_batch_size)
+        args.pretrained_weights_path, args.gain_warmup_steps, args.gain_batch_size,
+        reward_mode=args.reward_mode,
+        generation_temperature=args.generation_temperature,
+        reward_log_path=args.reward_log_path)
     runner.generate(args.out)
