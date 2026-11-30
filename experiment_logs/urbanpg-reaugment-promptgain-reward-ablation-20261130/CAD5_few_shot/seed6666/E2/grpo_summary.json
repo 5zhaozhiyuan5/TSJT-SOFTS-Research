@@ -1,0 +1,8 @@
+{
+  "steps": 55,
+  "mode": "virtual",
+  "prior_parameter_delta_l2": 3.953475845705507,
+  "prior_initial_norm_l2": 52.764586628194,
+  "relative_delta": 0.07492669038731649,
+  "elapsed_s": 45.83
+}
