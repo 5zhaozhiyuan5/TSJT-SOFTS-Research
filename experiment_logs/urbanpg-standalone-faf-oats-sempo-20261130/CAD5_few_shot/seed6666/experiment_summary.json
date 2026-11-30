@@ -1,0 +1,35 @@
+[
+  {
+    "arm": "FAF",
+    "status": "complete",
+    "test_mae": 12.816644032796225,
+    "test_rmse": 21.25927488009135,
+    "best_val_mae": 11.892526923485523,
+    "best_epoch": 168,
+    "optimizer_steps": 8576,
+    "avg_epoch_train_s": 3.297818209697951,
+    "cuda_peak_allocated_bytes": 281729024
+  },
+  {
+    "arm": "OATS",
+    "status": "complete",
+    "test_mae": 12.790561517079672,
+    "test_rmse": 21.218797127405804,
+    "best_val_mae": 11.905264714978776,
+    "best_epoch": 169,
+    "optimizer_steps": 8608,
+    "avg_epoch_train_s": 2.880922731413717,
+    "cuda_peak_allocated_bytes": 279136768
+  },
+  {
+    "arm": "SEMPO",
+    "status": "complete",
+    "test_mae": 12.819506168365479,
+    "test_rmse": 21.256718079249065,
+    "best_val_mae": 11.931962359626338,
+    "best_epoch": 168,
+    "optimizer_steps": 8576,
+    "avg_epoch_train_s": 1.9567335336955625,
+    "cuda_peak_allocated_bytes": 190054400
+  }
+]

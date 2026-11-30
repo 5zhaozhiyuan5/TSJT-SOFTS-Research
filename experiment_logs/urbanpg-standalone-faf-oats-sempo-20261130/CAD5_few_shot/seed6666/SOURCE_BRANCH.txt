@@ -1,0 +1,3 @@
+Branch: experiment/urbanpg-standalone-faf-oats-sempo-20261130
+Source commit: 06c0c4ceaf7f10114c3d262f6011c3618d7f2cdd
+Source archive SHA256: 81795060b2b1c7164882b5353a68d0cf01a863ff4e6632a75863a6dae9bc7d69

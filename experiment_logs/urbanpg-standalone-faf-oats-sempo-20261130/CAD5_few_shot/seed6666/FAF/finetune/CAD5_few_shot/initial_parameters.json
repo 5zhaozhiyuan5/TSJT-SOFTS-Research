@@ -1,0 +1,18 @@
+{
+  "node_prompt_params": 54016,
+  "node_prompt_trainable": 54016,
+  "node_prompt_l2": 15.17856664833827,
+  "node_prompt_max_abs": 0.11334555596113205,
+  "temporal_prompt_params": 75520,
+  "temporal_prompt_trainable": 75520,
+  "temporal_prompt_l2": 16.873161780938325,
+  "temporal_prompt_max_abs": 0.1509161740541458,
+  "shared_prompt_params": 256,
+  "shared_prompt_trainable": 256,
+  "shared_prompt_l2": 0.0,
+  "shared_prompt_max_abs": 0.0,
+  "backbone_params": 532492,
+  "backbone_trainable": 0,
+  "backbone_l2": 80.01710976388132,
+  "backbone_max_abs": 1.3309293985366821
+}
