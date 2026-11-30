@@ -11,6 +11,7 @@ import random
 from model_pre import UrbanPG as pre_train_model
 from model_fine import UrbanPG
 from ranger21 import Ranger
+from experiments.three_fusions_20261130.fusion_modules import (PromptEMAReference, attach_spectral_prompt, update_synthetic_sampler)
 import torch.optim as optim
 import time
 
@@ -33,6 +34,7 @@ parser.add_argument("--synthetic_ratio", type=float, default=0.25,
 parser.add_argument("--steps_per_epoch", type=int, default=32,
                     help="Number of optimizer updates each epoch; 32 matches 509/16 baseline.")
 parser.add_argument("--seed", type=int, default=6666)
+parser.add_argument("--fusion", choices=("none","faf","oats","sempo"), default="none", help="One independent adaptation.")
 parser.add_argument("--workers", type=int, default=0,
                     help="Set 0 for deterministic experimental sampling.")
 parser.add_argument("--pretrained_weights_path",
@@ -99,6 +101,9 @@ class trainer:
         )
         self.model.to(device)
         self.optimizer = Ranger(self.model.parameters(), lr=lrate, weight_decay=wdecay)
+        self.faf_reference = None
+        self.spectral_module = None
+        self.last_fusion_stats = {}
         # self.optimizer = optim.Adam(self.model.parameters(), lr=lrate, weight_decay=wdecay)
         self.loss = util.MAE_torch
         self.scaler = scaler
@@ -120,6 +125,7 @@ class trainer:
         real = self.scaler.inverse_transform(real)  # 64 1 170 12
         real_mae = float("nan")
         synthetic_mae = float("nan")
+        self.last_fusion_stats = {}
         if is_aug is None:
             loss = self.loss(predict, real, 0.0)
             real_mae = loss.detach().item()
@@ -134,6 +140,14 @@ class trainer:
             if n_real:
                 real_loss = self.loss(predict[~is_aug], real[~is_aug], 0.0)
                 real_mae = real_loss.detach().item()
+                if self.faf_reference is not None:
+                    w, diag = self.faf_reference.weights(
+                        self.model, input[~is_aug], predict[~is_aug],
+                        real[~is_aug], self.scaler)
+                    absolute = (predict[~is_aug]-real[~is_aug]).abs()
+                    valid = ~torch.isclose(real[~is_aug], torch.zeros_like(real[~is_aug]), atol=5e-5, rtol=0.)
+                    real_loss = (absolute*valid.float()*w[:,None,None,None]).sum()/valid.float().sum().clamp_min(1.)
+                    self.last_fusion_stats = diag
                 parts.append(n_real * real_loss)
             if n_aug and aug_weight > 0:
                 aug_loss = self.loss(predict[is_aug], real[is_aug], 0.0)
@@ -147,6 +161,8 @@ class trainer:
         if not np.isfinite(grad_norm):
             raise FloatingPointError("Nonfinite prompt gradient norm")
         self.optimizer.step()
+        if self.faf_reference is not None:
+            self.faf_reference.update(self.model)
         mape = util.MAPE_torch(predict, real, 0.0).item()
         rmse = util.RMSE_torch(predict, real, 0.0).item()
         wmape = util.WMAPE_torch(predict, real, 0.0).item()
@@ -300,6 +316,8 @@ def main():
     train_loader, valid_loader, test_loader, scaler = util.load_data_with_dataloader(
         args.data, args.batch_size, args.input_len, args.output_len, args.batch_size, args.batch_size
     )
+    if args.fusion != "none" and not args.augmented_pt:
+        raise ValueError("Fusion needs fixed ReAugment artifact")
     if args.augmented_pt and args.aug_weight > 0 and args.synthetic_ratio > 0:
         train_loader, train_sampler = append_reaugment_training_samples(
             train_loader, args.augmented_pt, args.num_nodes, args.input_len,
