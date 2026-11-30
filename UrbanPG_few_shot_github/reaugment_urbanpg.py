@@ -285,6 +285,7 @@ class UrbanPGReAugment(ReAugmentPipeline):
         for p in vmae.prior_vae_encoder.parameters():
             p.requires_grad_(True)
         params = [p for p in vmae.parameters() if p.requires_grad]
+        prior_before = [p.detach().float().cpu().clone() for p in params]
         optimizer = optim.Adam(params, lr=self.cfg.grpo_lr)
         xa, ya, xma, yma, _ = self.anchor_tensors
         loader = DataLoader(TensorDataset(xa, ya, xma, yma),
@@ -337,6 +338,17 @@ class UrbanPGReAugment(ReAugmentPipeline):
                     if self.grpo_step % 10 == 1:
                         print("[grpo-step] " + json.dumps(row), flush=True)
                 print(f"[grpo] epoch {epoch}/{self.cfg.grpo_epochs} policy_loss={np.mean(losses):.6f}", flush=True)
+        prior_delta = sum((p.detach().float().cpu() - old).square().sum().item()
+                          for p, old in zip(params, prior_before)) ** .5
+        prior_base = sum(old.square().sum().item() for old in prior_before) ** .5
+        prior_summary = {"steps": self.grpo_step, "mode": self.reward_mode,
+                         "prior_parameter_delta_l2": prior_delta,
+                         "prior_initial_norm_l2": prior_base,
+                         "relative_delta": prior_delta / (prior_base + 1e-12),
+                         "elapsed_s": round(time.monotonic()-self._start_time, 2)}
+        (self._metrics_dir / "grpo_summary.json").write_text(
+            json.dumps(prior_summary, indent=2), encoding="utf8")
+        print("[grpo-summary] " + json.dumps(prior_summary), flush=True)
         if self.cfg.save_checkpoints:
             torch.save(vmae.state_dict(), os.path.join(self.output_dir, "vmae_stage_c_grpo.pth"))
         return vmae
@@ -345,7 +357,21 @@ class UrbanPGReAugment(ReAugmentPipeline):
         self._load_standard_splits()
         self._build_model_zoo()
         self._identify_anchor_points()
+        with torch.no_grad():
+            anchor_scores = self.anchor_tensors[-1].detach().float().cpu()
+            anchor_diag = {"count": int(anchor_scores.numel()),
+                           "variance_mean": anchor_scores.mean().item(),
+                           "variance_std": anchor_scores.std(unbiased=False).item(),
+                           "variance_min": anchor_scores.min().item(),
+                           "variance_p50": torch.quantile(anchor_scores, .5).item(),
+                           "variance_p90": torch.quantile(anchor_scores, .9).item(),
+                           "variance_max": anchor_scores.max().item()}
+        (self._metrics_dir / "anchor_diagnostics.json").write_text(
+            json.dumps(anchor_diag, indent=2), encoding="utf8")
+        print("[anchor-diagnostics] " + json.dumps(anchor_diag), flush=True)
+        vmae_start = time.monotonic()
         vmae = self._train_vmae()
+        print(f"[timing] vmae_train_seconds={time.monotonic()-vmae_start:.3f}", flush=True)
         if self.reward_mode != "zoo" and self.gain_weight > 0:
             self.prompt_feedback = PromptGainFeedback(
                 pretrained_path=self.pretrained_path, device=self.device,
