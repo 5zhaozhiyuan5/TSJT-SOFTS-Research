@@ -60,7 +60,7 @@ Compare:
 
 The two arms use the same data loader, seed, batch size, optimizer, update budget, validation checkpoint selection and test evaluation. No ReAugment generated samples are used.
 
-Defaults: CAD5 few-shot (509 target TRAIN windows), seeds 6666 and 2026, batch 16, 32 optimizer steps per epoch, 500 maximum epochs, early-stop patience 100, Ranger learning rate 0.001 and weight decay 0.0001. DTPP defaults: 8 memory slots, state dimension 128, dropout 0.1, initial prompt scale 0.25.
+Defaults: CAD5 few-shot (509 target TRAIN windows), seeds 6666 and 2026, batch 16, 32 optimizer steps per epoch, 500 maximum epochs, early-stop patience 100, Ranger learning rate 0.001 and weight decay 0.0001. DTPP defaults: 8 memory slots, 4 attention heads, state dimension 128, dropout 0.1, initial prompt scale 0.25.
 
 ## Run
 
