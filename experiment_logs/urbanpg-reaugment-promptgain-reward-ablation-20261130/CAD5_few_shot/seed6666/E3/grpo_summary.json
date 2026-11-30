@@ -1,0 +1,8 @@
+{
+  "steps": 55,
+  "mode": "grad",
+  "prior_parameter_delta_l2": 4.04368462536792,
+  "prior_initial_norm_l2": 52.764586628194,
+  "relative_delta": 0.07663633667523434,
+  "elapsed_s": 46.69
+}
