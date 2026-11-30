@@ -268,8 +268,11 @@ def append_reaugment_training_samples(original_loader, payload_path, nodes, seq_
         raise ValueError("ReAugment artifact contains NaN or Inf.")
     if (x[..., 1] < 0).any() or (x[..., 1] >= 1).any():
         raise ValueError("Generated time-of-day must stay in [0,1).")
-    if (x[..., 2] < 0).any() or (x[..., 2] > 6).any() or not torch.allclose(x[..., 2], x[..., 2].round()):
-        raise ValueError("Generated weekdays must be integer 0..6.")
+    week = x[..., 2]
+    fractional_weekday = bool(((week >= 0) & (week <= 1)).all())
+    integer_weekday = bool(((week >= 0) & (week <= 6)).all()) and torch.allclose(week, week.round())
+    if not (fractional_weekday or integer_weekday):
+        raise ValueError("Generated weekdays must be normalized fractions 0..1 or integer indices 0..6.")
     print(f"[ReAugment] real={len(original_loader.dataset)}, synthetic_pool={len(x)}, "
           f"sampling_ratio={args.synthetic_ratio}, aug_weight={args.aug_weight}; validation/test unchanged.")
     return build_fixed_loader(original_loader,
