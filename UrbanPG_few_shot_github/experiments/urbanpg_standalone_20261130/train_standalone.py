@@ -40,6 +40,7 @@ parser.add_argument("--steps_per_epoch", type=int, default=32,
 parser.add_argument("--seed", type=int, default=6666)
 parser.add_argument("--standalone", choices=("baseline","faf","oats","sempo","dtpp"), required=True, help="One adaptation method; baseline and DTPP use real target TRAIN only")
 parser.add_argument("--dtpp_memory_size", type=int, default=8)
+parser.add_argument("--dtpp_memory_heads", type=int, default=4)
 parser.add_argument("--dtpp_state_dim", type=int, default=128)
 parser.add_argument("--dtpp_dropout", type=float, default=0.1)
 parser.add_argument("--dtpp_prompt_scale", type=float, default=0.25)
@@ -402,6 +403,7 @@ def main():
     elif args.standalone == "dtpp":
         engine.model.enable_dynamic_prompt(
             memory_size=args.dtpp_memory_size,
+            memory_heads=args.dtpp_memory_heads,
             state_dim=args.dtpp_state_dim,
             dropout=args.dtpp_dropout,
             init_prompt_scale=args.dtpp_prompt_scale,
