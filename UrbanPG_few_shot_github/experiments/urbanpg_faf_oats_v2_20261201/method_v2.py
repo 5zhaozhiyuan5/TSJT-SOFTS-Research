@@ -257,7 +257,7 @@ def augment_traffic_joint(x, y, scaler, seed=None):
     x_aug = x.clone()
     y_aug = y.clone()
     x_aug[..., 0] = normalized[:, :12]
-    y_aug[..., 0] = normalized[:, 12:].unsqueeze(-1)
+    y_aug[..., 0] = normalized[:, 12:]
     info = {
         "augment_amplitude_count": ops["amplitude"],
         "augment_smoothing_count": ops["smooth"],
