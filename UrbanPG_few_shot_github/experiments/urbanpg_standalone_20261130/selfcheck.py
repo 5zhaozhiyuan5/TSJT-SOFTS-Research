@@ -3,7 +3,7 @@ import math
 import torch
 from torch import nn
 from torch.nn.utils import parametrize
-from modules import SpectralPromptParametrization, fit_train_spectrum, augment_real_online
+from modules import SpectralPromptParametrization, fit_train_spectrum, augment_real_online, PromptEMAReference
 
 class DemoTrain:
     def __len__(self):return 30
@@ -24,6 +24,15 @@ class DemoModel(nn.Module):
 class Scaler:
     mean=5.
     std=2.
+    def inverse_transform(self,v):
+        return v*self.std+self.mean
+
+class TinyForecaster(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.scale=nn.Parameter(torch.tensor(.7))
+    def forward(self,x,training=False):
+        return x[...,0:1]*self.scale
 
 def main():
     d=fit_train_spectrum(DemoTrain())
@@ -43,7 +52,20 @@ def main():
     assert torch.equal(mx[...,1:],xx[...,1:])
     assert torch.isfinite(my).all()
     assert details["mix_strength"]==.15
-    print("[standalone selfcheck PASS] online real-only mixing and learnable frequency prompt")
+    online=TinyForecaster()
+    reference=PromptEMAReference(online,decay=.9)
+    with torch.no_grad():
+        online.scale.fill_(.3)
+    ytrue=torch.rand(4,12,5,1)+2.
+    current=Scaler().inverse_transform(online(xx))
+    label=Scaler().inverse_transform(ytrue)
+    w,info=reference.weights(online,xx,current,label,Scaler())
+    assert w.shape==(4,) and torch.isfinite(w).all()
+    assert float(w.min())>=.5 and float(w.max())<=1.5
+    assert info["rho_std"]>=0
+    reference.update(online)
+    assert reference.steps==1
+    print("[standalone selfcheck PASS] FAF reference weights, OATS real-only mixing, SEMPO gradients")
 
 if __name__=="__main__":
     main()
