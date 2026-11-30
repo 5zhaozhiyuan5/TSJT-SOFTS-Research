@@ -177,7 +177,7 @@ class DynamicTrafficPrompt(nn.Module):
         self.memory_values = nn.Parameter(torch.empty(memory_size, memory_heads, self.head_dim))
         # Queries are LayerNorm-scaled; a wider key initialization avoids a
         # near-uniform memory softmax at initialization.
-        nn.init.normal_(self.memory_keys, mean=0.0, std=0.5)
+        nn.init.normal_(self.memory_keys, mean=0.0, std=0.75)
         nn.init.xavier_uniform_(self.memory_values.reshape(memory_size, d_model))
 
         self.gate = nn.Sequential(
