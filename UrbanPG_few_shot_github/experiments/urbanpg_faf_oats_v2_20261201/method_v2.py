@@ -739,12 +739,16 @@ def split_generated_flow(flow_phys, guide_x, scaler):
 
 def generator_quality(flow, train_jump_q95):
     finite = torch.isfinite(flow).all(dim=(1, 2))
-    boundary = (flow[:, 12] - flow[:, 11]).abs().mean(dim=1)
+    safe_flow = torch.nan_to_num(flow, nan=0.0, posinf=0.0, neginf=0.0)
+    boundary = (safe_flow[:, 12] - safe_flow[:, 11]).abs().mean(dim=1)
     accepted = finite & (boundary <= max(float(train_jump_q95) * 3.0, 1e-4))
+    finite_boundary = boundary[finite]
+    mean_jump = float(finite_boundary.mean()) if len(finite_boundary) else None
+    max_jump = float(finite_boundary.max()) if len(finite_boundary) else None
     return accepted, {
         "generator_nonfinite_count": int((~finite).sum()),
-        "generator_boundary_jump_mean": float(boundary.mean()),
-        "generator_boundary_jump_max": float(boundary.max()),
+        "generator_boundary_jump_mean": mean_jump,
+        "generator_boundary_jump_max": max_jump,
         "generator_acceptance_rate": float(accepted.float().mean()),
     }
 
