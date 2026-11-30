@@ -71,9 +71,6 @@ class UrbanPGPromptZooReAugment(UrbanPGReAugment):
         folds = np.array_split(np.arange(n), k)
         self.model_zoo = []
         telemetry = []
-        source_norm = sum(float(p.detach().square().sum().item())
-                          for p in PretrainUrbanPG(self.device,3,256,12,12).parameters())
-        del source_norm  # backbone is restored from checkpoint for every model
         for j, heldout in enumerate(folds):
             seed = self.cfg.seed + 1000 + j
             self._set_seed(seed)
