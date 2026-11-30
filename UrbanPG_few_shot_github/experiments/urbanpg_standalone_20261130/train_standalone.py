@@ -15,6 +15,7 @@ from model_pre import UrbanPG as pre_train_model
 from model_fine import UrbanPG
 from ranger21 import Ranger
 from experiments.urbanpg_standalone_20261130.modules import PromptEMAReference, attach_spectral_prompt, augment_real_online
+from experiments.urbanpg_standalone_20261130.diagnostics import (append_jsonl,stats,param_state,prompt_snapshot,prompt_change,gradients,data_probe,check_finite_dict)
 import torch.optim as optim
 import time
 
@@ -38,6 +39,8 @@ parser.add_argument("--steps_per_epoch", type=int, default=32,
                     help="Number of optimizer updates each epoch; 32 matches 509/16 baseline.")
 parser.add_argument("--seed", type=int, default=6666)
 parser.add_argument("--standalone", choices=("faf","oats","sempo"), required=True, help="Exactly one independent method; no synthetic files")
+parser.add_argument("--diag_step_stride", type=int, default=1, help="Log every N optimizer steps (1=full).")
+parser.add_argument("--diag_probe_windows", type=int, default=64, help="Fixed TRAIN windows audited once.")
 parser.add_argument("--workers", type=int, default=0,
                     help="Set 0 for deterministic experimental sampling.")
 parser.add_argument("--pretrained_weights_path",
@@ -109,6 +112,7 @@ class trainer:
         self.method = None
         self.online_mix_strength = 0.0
         self.last_fusion_stats = {}
+        self.last_step_stats = {}
         # self.optimizer = optim.Adam(self.model.parameters(), lr=lrate, weight_decay=wdecay)
         self.loss = util.MAE_torch
         self.scaler = scaler
@@ -125,6 +129,7 @@ class trainer:
         self.model.train()
         self.optimizer.zero_grad()
         self.last_fusion_stats = {}
+        self.last_step_stats = {}
         output = self.model(input, training=True)  # 64 12 170 1
         real = torch.unsqueeze(real_val, dim=-1)  # 64 1 170 12
         predict = self.scaler.inverse_transform(output)  # 64 1 170 12
@@ -178,10 +183,23 @@ class trainer:
             aug_loss = self.loss(aug_pred, aug_true, 0.0)
             loss = (loss + 0.25*aug_loss)/1.25
             self.last_fusion_stats = {**info, "online_aug_mae":float(aug_loss.detach())}
+        if not torch.isfinite(loss):
+            raise FloatingPointError("Nonfinite standalone training loss")
         loss.backward()
+        group_gradients=gradients(self.model)
         grad_norm = float(torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.clip).item()) if self.clip is not None else float("nan")
         if not np.isfinite(grad_norm):
             raise FloatingPointError("Nonfinite prompt gradient norm")
+        self.last_step_stats = {
+            "batch_total":int(input.shape[0]),
+            "objective":float(loss.detach()),
+            "raw_train_mae":float(real_mae),
+            "grad_norm_before_clip":grad_norm,
+            "grad_clip_threshold":float(self.clip),
+            "grad_was_clipped":bool(grad_norm>self.clip),
+            "learning_rate":float(self.optimizer.param_groups[0]["lr"]),
+            "mix_strength":float(self.online_mix_strength),
+            **group_gradients}
         self.optimizer.step()
         if self.faf_reference is not None:
             self.faf_reference.update(self.model)
@@ -283,6 +301,8 @@ def build_fixed_loader(original_loader, synthetic_dataset, batch_size):
 
 def main():
     seed_it(args.seed)
+    if args.diag_step_stride<1 or args.diag_probe_windows<1:
+        raise ValueError("Diagnostic stride and TRAIN probe count must be positive")
     if args.augmented_pt:
         raise ValueError('Stand-alone FAF/OATS/SEMPO forbids ReAugment augmented_pt')
     if args.synthetic_ratio > 0 and args.aug_weight > 0:
@@ -324,6 +344,18 @@ def main():
 
     if not os.path.exists(path):
         os.makedirs(path)
+    audit=data_probe(train_loader.dataset.dataset,scaler,max_windows=args.diag_probe_windows)
+    audit.update({"data_source":"real target TRAIN only",
+                  "train_size":len(train_loader.dataset),
+                  "valid_size":len(valid_loader.dataset),
+                  "test_size":len(test_loader.dataset),
+                  "train_sampler_steps":len(train_sampler),
+                  "effective_training_sample_draws_per_epoch":len(train_sampler)*args.batch_size,
+                  "seed":args.seed,"method":args.standalone,
+                  "scaler_mean":float(scaler.mean),"scaler_std":float(scaler.std)})
+    with open(os.path.join(path,"data_audit.json"),"w",encoding="utf8") as stream:
+        json.dump(audit,stream,ensure_ascii=False,indent=2,allow_nan=False)
+    print("[data-audit]",json.dumps(audit,ensure_ascii=False),flush=True)
     with open(os.path.join(path, "config.json"), "w", encoding="utf8") as out:
         json.dump({"args": vars(args), "train_windows": len(train_loader.dataset),
                    "val_windows": len(valid_loader.dataset), "test_windows": len(test_loader.dataset),
@@ -353,10 +385,15 @@ def main():
         engine.spectral_module = attach_spectral_prompt(engine.model,base_train,experts=4)
         engine.optimizer = Ranger(engine.model.parameters(),lr=args.learning_rate,
                                   weight_decay=args.weight_decay)
+    initial_parameter_stats=param_state(engine.model,group_vectors=True)
+    with open(os.path.join(path,"initial_parameters.json"),"w",encoding="utf8") as stream:
+        json.dump(initial_parameter_stats,stream,indent=2,ensure_ascii=False)
+    print("[initial-parameters]",json.dumps(initial_parameter_stats),flush=True)
     print("[standalone]",args.standalone,"NO ReAugment",flush=True)
     print("start training...", flush=True)
 
     for i in range(1, args.epochs + 1):
+        epoch_before=prompt_snapshot(engine.model)
         train_sampler.set_epoch(i)
         # OATS-inspired online mixing strength uses TRAIN progress only.
         # Warm-up 10 epochs; then smoothly decay to zero as personalization stabilizes.
@@ -371,6 +408,7 @@ def main():
         train_real_mae = []
         train_synthetic_mae = []
         train_grad_norm = []
+        step_diag=[]
         seen_real = 0
         seen_synthetic = 0
         if device.type == "cuda":
@@ -399,6 +437,25 @@ def main():
             train_real_mae.append(metrics[4])
             train_synthetic_mae.append(metrics[5])
             train_grad_norm.append(metrics[6])
+            full_step={"epoch":i,"step":iter+1,"global_step":(i-1)*len(train_sampler)+iter+1,
+                       "method":args.standalone,
+                       "train_loss":float(metrics[0]),
+                       "train_mape":float(metrics[1]),
+                       "train_rmse":float(metrics[2]),
+                       "train_wmape":float(metrics[3]),
+                       "observed_real_count":len(x)-n_aug,
+                       "observed_offline_synthetic_count":n_aug,
+                       "elapsed_epoch_s":round(time.time()-t1,3),
+                       **engine.last_step_stats,
+                       **{"method_"+k:v for k,v in engine.last_fusion_stats.items()}}
+            if device.type=="cuda":
+                full_step.update({"gpu_allocated_bytes":int(torch.cuda.memory_allocated(device)),
+                                  "gpu_reserved_bytes":int(torch.cuda.memory_reserved(device)),
+                                  "gpu_peak_allocated_bytes":int(torch.cuda.max_memory_allocated(device))})
+            check_finite_dict(full_step)
+            if iter % args.diag_step_stride==0:
+                append_jsonl(os.path.join(path,"step_metrics.jsonl"),full_step)
+            step_diag.append(full_step)
             if engine.last_fusion_stats:
                 fusion_diag.append(engine.last_fusion_stats)
 
@@ -452,6 +509,29 @@ def main():
         mvalid_rmse = np.mean(valid_rmse)
 
         his_loss.append(mvalid_loss)
+        change=prompt_change(epoch_before,engine.model)
+        params=param_state(engine.model)
+        step_grad_stats=stats(train_grad_norm,"epoch_grad_norm")
+        clip_frac=float(np.mean([r.get("grad_was_clipped",False) for r in step_diag]))
+        fusion_epoch={"epoch":i,"method":args.standalone,
+                      "prompt_change":change,"parameter_state":params,
+                      "gradient_distribution":step_grad_stats,
+                      "gradient_clip_fraction":clip_frac,
+                      "validation_loss":float(mvalid_loss),
+                      "validation_rmse":float(mvalid_rmse),
+                      "train_loss":float(mtrain_loss),
+                      "epoch_seconds":float(t2-t1),
+                      "validation_seconds":float(s2-s1),
+                      "no_offline_synthetic":seen_synthetic==0}
+        if args.standalone=="faf":
+            fusion_epoch["faf_reference_steps"]=engine.faf_reference.steps
+            fusion_epoch["faf_active"] = bool(fusion_diag)
+        elif args.standalone=="oats":
+            fusion_epoch["oats_active"] = bool(engine.online_mix_strength>0 and fusion_diag)
+        elif args.standalone=="sempo":
+            fusion_epoch["sempo_expert_grad_l2_mean"]=float(np.mean([r.get("experts_grad_l2",0.) for r in step_diag]))
+            fusion_epoch["sempo_expert_active"]=bool(fusion_epoch["sempo_expert_grad_l2_mean"]>0)
+        append_jsonl(os.path.join(path,"epoch_mechanism.jsonl"),fusion_epoch)
         if args.standalone in ("faf","oats") and fusion_diag:
             keys=fusion_diag[0].keys()
             diag={"epoch":i,"method":args.standalone,
@@ -484,6 +564,10 @@ def main():
             standalone_method=args.standalone,
             online_mix_strength=engine.online_mix_strength,
             prompt_grad_norm_mean=np.mean(train_grad_norm),
+            grad_clip_fraction=clip_frac,
+            prompt_delta_l2=change["prompt_delta_l2"],
+            total_trainable_params=sum(v for k,v in params.items() if k.endswith("_trainable")),
+            mechanism_active=bool(fusion_epoch.get(args.standalone+"_active",fusion_epoch.get("sempo_expert_active",False))),
             prompt_grad_norm_max=np.max(train_grad_norm),
             train_seconds=t2-t1,
             validation_seconds=s2-s1,
