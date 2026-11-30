@@ -10,6 +10,7 @@ import math
 import os
 import pickle
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -114,6 +115,7 @@ class PromptGainFeedback:
         # virtual score and never persistently updated during reward evaluation.
         self.query_grads = self._prompt_gradients(
             self.query[0], self.query[1], self.query[2])
+        self.last_score_details = {}
 
     def _loss(self, x, y, x_mark):
         pred = self.model(urbanpg_inputs(x, x_mark), training=False).squeeze(-1)
@@ -144,7 +146,11 @@ class PromptGainFeedback:
         """Reward for a candidate minibatch; gradient reward is first-order proxy."""
         if mode == "grad":
             syn_grads = self._prompt_gradients(x_hat, y_hat, x_mark)
-            return self._cosine_similarity(syn_grads, self.query_grads)
+            cosine = self._cosine_similarity(syn_grads, self.query_grads)
+            query_norm = sum(g.detach().float().square().sum().item() for g in self.query_grads if g is not None) ** .5
+            syn_norm = sum(g.detach().float().square().sum().item() for g in syn_grads if g is not None) ** .5
+            self.last_score_details = {"cosine": cosine, "query_grad_norm": query_norm, "syn_grad_norm": syn_norm}
+            return cosine
         if mode != "virtual":
             raise ValueError("Unknown PromptGain score mode: " + str(mode))
         # Scaled, clipped relative query MAE gain from ONE synthetic SGD step.
@@ -164,7 +170,9 @@ class PromptGainFeedback:
             with torch.no_grad():
                 for p, orig in zip(self.params, backup):
                     p.copy_(orig)
-        return float(np.clip(10.0 * (baseline - after) / (baseline + 1e-8), -1, 1))
+        raw = 10.0 * (baseline - after) / (baseline + 1e-8)
+        self.last_score_details = {"query_loss_before": baseline, "query_loss_after": after, "unclipped_gain": raw, "clipped": bool(abs(raw) > 1)}
+        return float(np.clip(raw, -1, 1))
 
 
 class UrbanPGReAugment(ReAugmentPipeline):
@@ -193,6 +201,10 @@ class UrbanPGReAugment(ReAugmentPipeline):
         self.prompt_feedback = None
         self.reward_calls = 0
         self.feedback_query = None
+        self.grpo_step = 0
+        self._start_time = time.monotonic()
+        self._metrics_dir = self.reward_log_path.parent if self.reward_log_path else Path(self.cfg.work_dir)
+        self._metrics_dir.mkdir(parents=True, exist_ok=True)
 
     def _load_standard_splits(self):
         all_train = load_window_tensors(self.data_dir, self.cfg.seq_len, self.cfg.pred_len)
@@ -227,23 +239,26 @@ class UrbanPGReAugment(ReAugmentPipeline):
                 x_hat.detach(), y_hat.detach(), xm.detach(), mode=self.reward_mode)
         self.reward_calls += 1
         mixed = base + self.gain_weight * gain
+        with torch.no_grad():
+            record = {
+                "call": self.reward_calls, "grpo_step": self.grpo_step,
+                "mode": self.reward_mode, "gain_weight": self.gain_weight,
+                "gain": float(gain), "zoo_mean": float(base.mean().item()),
+                "zoo_std": float(base.std(unbiased=False).item()),
+                "mixed_mean": float(mixed.mean().item()),
+                "mixed_std": float(mixed.std(unbiased=False).item()),
+                "mixed_min": float(mixed.min().item()),
+                "mixed_max": float(mixed.max().item()),
+                "feedback": self.prompt_feedback.last_score_details if self.prompt_feedback else {},
+                "elapsed_s": round(time.monotonic() - self._start_time, 2)
+            }
+        if not np.isfinite([record["gain"], record["zoo_mean"], record["mixed_mean"], record["mixed_std"]]).all():
+            raise FloatingPointError("Nonfinite reward: " + repr(record))
+        if self.reward_log_path:
+            with self.reward_log_path.open("a", encoding="utf8") as stream:
+                stream.write(json.dumps(record) + "\\n")
         if self.reward_calls % 10 == 1:
-            print(f"[reward] mode={self.reward_mode} call={self.reward_calls} "
-                  f"gain={gain:.6f} zoo_mean={base.mean().item():.6f} "
-                  f"zoo_std={base.std(unbiased=False).item():.6f} "
-                  f"mixed_mean={mixed.mean().item():.6f}")
-            if self.reward_log_path:
-                record = {
-                    "call": self.reward_calls,
-                    "mode": self.reward_mode,
-                    "zoo_mean": base.mean().item(),
-                    "zoo_std": base.std(unbiased=False).item(),
-                    "gain": float(gain),
-                    "mixed_mean": mixed.mean().item(),
-                    "mixed_std": mixed.std(unbiased=False).item(),
-                }
-                with self.reward_log_path.open("a", encoding="utf-8") as stream:
-                    stream.write(json.dumps(record) + "\n")
+            print("[reward] " + json.dumps(record), flush=True)
         return mixed
 
     def _decode_with_prior_sample(self, vmae, ctx, z):
@@ -259,6 +274,72 @@ class UrbanPGReAugment(ReAugmentPipeline):
             return super()._generate_augmented_tensors(vmae)
         finally:
             self._generation_phase = False
+
+    def _grpo_finetune_prior(self, vmae):
+        # Preserve the vendored objective and optimizer; record the GRPO group statistics.
+        from torch.utils.data import DataLoader, TensorDataset
+        from torch import optim
+        self._set_seed(self._augment_seed())
+        for p in vmae.parameters():
+            p.requires_grad_(False)
+        for p in vmae.prior_vae_encoder.parameters():
+            p.requires_grad_(True)
+        params = [p for p in vmae.parameters() if p.requires_grad]
+        optimizer = optim.Adam(params, lr=self.cfg.grpo_lr)
+        xa, ya, xma, yma, _ = self.anchor_tensors
+        loader = DataLoader(TensorDataset(xa, ya, xma, yma),
+                            batch_size=self.cfg.vmae_batch_size, shuffle=True,
+                            num_workers=self.cfg.num_workers, drop_last=True)
+        path = self._metrics_dir / "grpo_updates.jsonl"
+        vmae.train()
+        with path.open("w", encoding="utf8") as stream:
+            for epoch in range(1, self.cfg.grpo_epochs + 1):
+                losses = []
+                for bx, by, bxm, bym in loader:
+                    self.grpo_step += 1
+                    bx, by, bxm, bym = (v.to(self.device) for v in (bx, by, bxm, bym))
+                    vi, vm = self._build_vmae_sequence(bx, by, bxm, bym)
+                    ctx = self._prepare_masked_context(vmae, vi, vm)
+                    mu, log_var = ctx["mu"], ctx["log_var"]
+                    std = torch.exp(.5 * log_var)
+                    rewards, log_probs = [], []
+                    for _ in range(self.cfg.grpo_group_size):
+                        z = (mu + std * torch.randn_like(std)).detach()
+                        seq = self._decode_with_prior_sample(vmae, ctx, z)
+                        rewards.append(self._zoo_variance_reward(seq.detach(), vi, bxm, bym, by))
+                        log_probs.append(self._gaussian_log_prob(z, mu, log_var))
+                    rewards = torch.stack(rewards)
+                    log_probs = torch.stack(log_probs)
+                    reward_group_std = rewards.std(dim=0, unbiased=False)
+                    adv = (rewards - rewards.mean(dim=0, keepdim=True)) / (reward_group_std + 1e-6)
+                    loss = -(adv.detach() * log_probs).mean()
+                    optimizer.zero_grad()
+                    loss.backward()
+                    grad_norm = sum(p.grad.detach().float().square().sum().item() for p in params if p.grad is not None) ** .5
+                    if not np.isfinite([loss.item(), grad_norm]).all():
+                        raise FloatingPointError("Nonfinite GRPO loss or gradient")
+                    optimizer.step()
+                    losses.append(float(loss.item()))
+                    row = {"epoch": epoch, "step": self.grpo_step,
+                           "mode": self.reward_mode, "group_size": self.cfg.grpo_group_size,
+                           "policy_loss": float(loss.item()), "reward_mean": float(rewards.mean().item()),
+                           "reward_std": float(rewards.std(unbiased=False).item()),
+                           "reward_group_std_mean": float(reward_group_std.mean().item()),
+                           "reward_group_std_lt_1e5": float((reward_group_std < 1e-5).float().mean().item()),
+                           "advantage_std": float(adv.std(unbiased=False).item()),
+                           "advantage_abs_mean": float(adv.abs().mean().item()),
+                           "log_prob_mean": float(log_probs.mean().item()),
+                           "prior_grad_norm": grad_norm,
+                           "cuda_peak_allocated_bytes": int(torch.cuda.max_memory_allocated(self.device)) if self.device.type == "cuda" else None,
+                           "elapsed_s": round(time.monotonic() - self._start_time, 2)}
+                    stream.write(json.dumps(row) + "\\n")
+                    stream.flush()
+                    if self.grpo_step % 10 == 1:
+                        print("[grpo-step] " + json.dumps(row), flush=True)
+                print(f"[grpo] epoch {epoch}/{self.cfg.grpo_epochs} policy_loss={np.mean(losses):.6f}", flush=True)
+        if self.cfg.save_checkpoints:
+            torch.save(vmae.state_dict(), os.path.join(self.output_dir, "vmae_stage_c_grpo.pth"))
+        return vmae
 
     def generate(self, save_to):
         self._load_standard_splits()
@@ -301,6 +382,23 @@ class UrbanPGReAugment(ReAugmentPipeline):
         torch.save(payload, save_to)
         (save_to.with_suffix(".json")).write_text(
             json.dumps(payload["meta"], ensure_ascii=False, indent=2), encoding="utf-8")
+        with torch.no_grad():
+            boundary = (y_future[:, 0, :, 0] - x_full[:, -1, :, 0]).abs()
+            diag = {"history_mean": x_full[..., 0].mean().item(),
+                    "history_std": x_full[..., 0].std(unbiased=False).item(),
+                    "history_min": x_full[..., 0].min().item(),
+                    "history_max": x_full[..., 0].max().item(),
+                    "future_mean": y_future.mean().item(),
+                    "future_std": y_future.std(unbiased=False).item(),
+                    "future_min": y_future.min().item(),
+                    "future_max": y_future.max().item(),
+                    "boundary_jump_mean": boundary.mean().item(),
+                    "boundary_jump_p99": torch.quantile(boundary.flatten(), .99).item(),
+                    "sample_count": int(x_full.shape[0]),
+                    "temperature": self.generation_temperature}
+        (save_to.parent / "generation_diagnostics.json").write_text(
+            json.dumps(diag, ensure_ascii=False, indent=2), encoding="utf8")
+        print("[generated-quality] " + json.dumps(diag), flush=True)
         print(f"[saved] {save_to}: x={tuple(x_full.shape)} y={tuple(y_future.shape)}")
         return payload
 
