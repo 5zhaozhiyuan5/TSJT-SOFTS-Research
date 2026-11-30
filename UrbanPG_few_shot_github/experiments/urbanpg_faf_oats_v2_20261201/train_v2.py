@@ -438,7 +438,10 @@ def train_oats(args, train_ds, valid_ds, test_ds, scaler, ref_x, ref_y,
                 quality = {}
             elif args.method == "static_gen":
                 real_ids = rng.choice(static_real_ids, size=args.oats_selected_size, replace=True).tolist()
-                syn_ids = rng.choice(len(static_x), size=args.oats_selected_size, replace=True)
+                syn_ids = torch.as_tensor(
+                    rng.choice(len(static_x), size=args.oats_selected_size, replace=True),
+                    device=device, dtype=torch.long
+                )
                 hx, hy = batch_from_dataset(train_ds, real_ids, device)
                 gx, gy = static_x[syn_ids], static_y[syn_ids]
                 mode = "static"
