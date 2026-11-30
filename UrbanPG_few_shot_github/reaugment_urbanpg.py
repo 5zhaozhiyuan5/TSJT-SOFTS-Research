@@ -256,7 +256,7 @@ class UrbanPGReAugment(ReAugmentPipeline):
             raise FloatingPointError("Nonfinite reward: " + repr(record))
         if self.reward_log_path:
             with self.reward_log_path.open("a", encoding="utf8") as stream:
-                stream.write(json.dumps(record) + "\\n")
+                stream.write(json.dumps(record) + "\n")
         if self.reward_calls % 10 == 1:
             print("[reward] " + json.dumps(record), flush=True)
         return mixed
@@ -332,7 +332,7 @@ class UrbanPGReAugment(ReAugmentPipeline):
                            "prior_grad_norm": grad_norm,
                            "cuda_peak_allocated_bytes": int(torch.cuda.max_memory_allocated(self.device)) if self.device.type == "cuda" else None,
                            "elapsed_s": round(time.monotonic() - self._start_time, 2)}
-                    stream.write(json.dumps(row) + "\\n")
+                    stream.write(json.dumps(row) + "\n")
                     stream.flush()
                     if self.grpo_step % 10 == 1:
                         print("[grpo-step] " + json.dumps(row), flush=True)
