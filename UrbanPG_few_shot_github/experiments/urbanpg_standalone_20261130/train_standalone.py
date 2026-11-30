@@ -134,6 +134,14 @@ class trainer:
         if is_aug is None:
             loss = self.loss(predict, real, 0.0)
             real_mae = loss.detach().item()
+            if self.faf_reference is not None:
+                weights, diag = self.faf_reference.weights(
+                    self.model, input, predict, real, self.scaler)
+                mask = ~torch.isclose(real,torch.zeros_like(real),atol=5e-5,rtol=0.)
+                absolute = (predict-real).abs()
+                loss = (absolute * mask.float() * weights[:,None,None,None]).sum() / mask.float().sum().clamp_min(1.)
+                self.last_fusion_stats = {**diag, "weighted_real_mae":float(loss.detach()),
+                                          "unweighted_real_mae":real_mae}
         else:
             is_aug = is_aug.bool().view(-1)
             n_real = int((~is_aug).sum().item())
