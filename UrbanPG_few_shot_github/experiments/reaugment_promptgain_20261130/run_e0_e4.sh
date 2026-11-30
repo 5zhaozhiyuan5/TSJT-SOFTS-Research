@@ -5,6 +5,8 @@ set -euo pipefail
 : "${SRC:?Set SRC=/absolute/path/to/source_pretrain_best_model.pth}"
 test -f "$SRC" || { echo "Pretrained checkpoint not found: $SRC" >&2; exit 1; }
 DEVICE="${DEVICE:-cuda:0}"
+# Upstream ReAugment resolver recognizes exact "cuda" (not "cuda:0").
+GEN_DEVICE="cuda"
 DATA="${DATA:-CAD5_few_shot}"
 SEED="${SEED:-6666}"
 ROOT="experiments/reaugment_promptgain_20261130/outputs/${DATA}/seed${SEED}"
@@ -17,7 +19,7 @@ gen() {
   python -u reaugment_urbanpg.py \
     --data "./data/$DATA" --out "$ROOT/$arm/synthetic.pt" \
     --pretrained_weights_path "$SRC" \
-    --device "$DEVICE" --seed "$SEED" \
+    --device "$GEN_DEVICE" --seed "$SEED" \
     --work_dir "$ROOT/$arm/generator" \
     --model_zoo_size 3 --zoo_epochs 5 --zoo_batch_size 16 \
     --vmae_epochs 10 --vmae_batch_size 16 \
