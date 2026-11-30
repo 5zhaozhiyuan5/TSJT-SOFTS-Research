@@ -341,6 +341,7 @@ def compute_tsis(model, x, y, ref_x, ref_y, scaler, snr_threshold_db=3.0):
         "gradient_impl_ref": impl_ref,
         "gradient_impl_sample": impl_sample,
         "reference_grad_norm": float(sum(g.square().sum() for g in ref_grads).sqrt()),
+        "sample_gradients": sample_grads,
     }
 
 
@@ -589,7 +590,7 @@ class GuidedTrafficUNet(nn.Module):
         v = self.v(proto)
         logits = torch.matmul(q, k.transpose(1, 2)) / math.sqrt(q.shape[-1])
         # OATS prototype weights are added as a prior to the attention logits.
-        logits = logits + weights.clamp_min(1e-8).log().unsqueeze(1)
+        logits = logits + weights.unsqueeze(1)
         attended = torch.matmul(torch.softmax(logits, dim=-1), v)
         cls_seq = cls.unsqueeze(1).expand(-1, attended.shape[1], -1)
         cond = self.class_fuse(torch.cat([attended, cls_seq], dim=-1)).transpose(1, 2)
@@ -616,11 +617,12 @@ class TrafficDiffusion:
             epochs=100, batch_size=64, hidden=64, max_rank=32, patience=15):
         set_seed(seed + 3301)
         pca = TrafficPCA.fit(train_dataset, scaler, max_rank=max_rank)
-        flows, conds = [], []
+        flows, original_flows, conds = [], [], []
         for i in range(len(train_dataset)):
             x, y = train_dataset[i]
             flow = physical_flow(torch.as_tensor(x).float().unsqueeze(0),
                                  torch.as_tensor(y).float().unsqueeze(0), scaler)[0]
+            original_flows.append(flow)
             flows.append(pca.encode(flow))
             conds.append(int(labels[i]))
         latent = torch.stack(flows).float()
@@ -692,7 +694,7 @@ class TrafficDiffusion:
         obj.fit_info = {
             "pca_rank": int(pca.components.shape[0]),
             "pca_explained_variance": float(pca.explained),
-            "pca_reconstruction_mae": obj.reconstruction_mae(flows),
+            "pca_reconstruction_mae": obj.reconstruction_mae(torch.stack(original_flows)),
             "generator_best_val_noise_mse": float(best),
             "generator_epochs": len(history),
             "generator_history": history,
@@ -703,11 +705,10 @@ class TrafficDiffusion:
         return obj
 
     @torch.no_grad()
-    def reconstruction_mae(self, encoded_list):
-        latent = torch.stack(encoded_list)
+    def reconstruction_mae(self, original_flow):
+        latent = self.pca.encode(original_flow)
         decoded = self.pca.decode(latent)
-        original = torch.stack([self.pca.decode(v) for v in encoded_list])
-        return float((decoded - original).abs().mean())
+        return float((decoded - original_flow).abs().mean())
 
     @torch.no_grad()
     def sample(self, prompt_flow, labels, ddim_steps=10):
