@@ -15,6 +15,32 @@ ROOT="experiments/reaugment_promptgain_20261130/outputs/${DATA}/seed${SEED}"
 ARMS="${ARMS:-E2 E3 E4}"
 
 mkdir -p "$ROOT"
+# Capture exact run provenance independently of model log formats.
+python - "$ROOT" "$SRC" "$ARMS" "$DATA" "$SEED" <<'PY'
+import hashlib, json, pathlib, platform, subprocess, sys, time
+out, checkpoint, arms, data, seed = sys.argv[1:]
+p = pathlib.Path(checkpoint)
+sha = hashlib.sha256()
+with p.open("rb") as f:
+    for chunk in iter(lambda: f.read(1024 * 1024), b""):
+        sha.update(chunk)
+def run(cmd):
+    try:
+        return subprocess.check_output(cmd, stderr=subprocess.DEVNULL, text=True).strip()
+    except Exception:
+        return None
+try:
+    import torch
+    torch_info = {"version": torch.__version__, "cuda": torch.version.cuda,
+                  "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None}
+except ImportError:
+    torch_info = {}
+obj = {"timestamp_unix": time.time(), "dataset": data, "seed": int(seed),
+       "arms": arms.split(), "checkpoint": str(p.resolve()),
+       "checkpoint_sha256": sha.hexdigest(), "python": platform.python_version(),
+       "torch": torch_info, "git_commit": run(["git", "rev-parse", "HEAD"])}
+pathlib.Path(out, "run_manifest.json").write_text(json.dumps(obj, indent=2), encoding="utf8")
+PY
 
 # Keep all four enhanced arms identical except reward and final sampling temperature.
 gen() {
@@ -64,3 +90,6 @@ for arm in $ARMS; do
     *) echo "Unknown arm: $arm" >&2; exit 2 ;;
   esac
 done
+
+python experiments/reaugment_promptgain_20261130/collect_results.py --root "$ROOT"
+echo "[done] Collected summaries at $ROOT/experiment_summary.csv"
