@@ -118,7 +118,7 @@ def attach_spectral_prompt(model,train_dataset,experts=4):
     desc=fit_train_spectrum(train_dataset).to(model.node_emb.device)
     if desc.shape[0]!=model.node_emb.shape[1]:
         raise RuntimeError("Wrong node count in spectral prompt")
-    modifier=SpectralPromptParametrization(desc,channels=model.node_emb.shape[0],experts=experts)
+    modifier=SpectralPromptParametrization(desc,channels=model.node_emb.shape[0],experts=experts).to(model.node_emb.device)
     parametrize.register_parametrization(model,"node_emb",modifier)
     return modifier
 
