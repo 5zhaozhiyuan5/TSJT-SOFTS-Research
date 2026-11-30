@@ -1,0 +1,61 @@
+{
+  "source": "/home/zhaozhiyuan/urbanpg_reaugment_promptgain_reward_ablation_20261130/source/UrbanPG_few_shot_github/experiments/reaugment_promptgain_20261130/outputs/CAD5_few_shot/seed6666/E1/synthetic.pt",
+  "source_sha256": "a0a84992fe4f699a7effb30bbb58cc67357d64bc276aae9d3b585573a5bec016",
+  "city": "CAD5_few_shot",
+  "mean": 76.06358337847654,
+  "std": 86.59222768684867,
+  "nonnegative_floor_normalized": -0.8784112086081464,
+  "history_clipped_fraction": 0.22119687497615814,
+  "future_clipped_fraction": 0.1432551145553589,
+  "history_before": {
+    "min": -3.392179012298584,
+    "max": 6.790555000305176,
+    "mean": 0.16688737273216248,
+    "std": 1.0932108163833618
+  },
+  "history_after": {
+    "min": -0.8784112334251404,
+    "max": 6.790555000305176,
+    "mean": 0.1758693903684616,
+    "std": 1.0824918746948242
+  },
+  "future_before": {
+    "min": -1.766369104385376,
+    "max": 8.054084777832031,
+    "mean": 0.3348933160305023,
+    "std": 1.1043823957443237
+  },
+  "future_after": {
+    "min": -0.8784112334251404,
+    "max": 8.054084777832031,
+    "mean": 0.3351353406906128,
+    "std": 1.1041102409362793
+  },
+  "boundary_before": {
+    "mean": 0.15891648828983307,
+    "p99": 1.0546072721481323
+  },
+  "boundary_after": {
+    "mean": 0.15595662593841553,
+    "p99": 1.0325736999511719
+  },
+  "real_weekday_raw_unique": [
+    0.1428571492433548,
+    0.2857142984867096,
+    0.4285714328289032,
+    0.5714285969734192
+  ],
+  "synthetic_weekday_raw_unique": [
+    0.0
+  ],
+  "real_weekday_model_index_unique": [
+    0
+  ],
+  "synthetic_weekday_model_index_unique": [
+    0
+  ],
+  "weekday_input_unchanged": true,
+  "history_future_modified": true,
+  "sample_count": 766,
+  "output_sha256": "d87aec13286f12bfb7daa5995234b249e510f0c1d257df7cd49c99715538e624"
+}

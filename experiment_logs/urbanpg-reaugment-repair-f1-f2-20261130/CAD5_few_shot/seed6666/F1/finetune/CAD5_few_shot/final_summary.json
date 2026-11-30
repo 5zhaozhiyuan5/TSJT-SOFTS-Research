@@ -1,0 +1,12 @@
+{
+  "best_epoch": 209,
+  "best_validation_mae": 12.016270923164656,
+  "test_mae": 12.90565792719523,
+  "test_rmse": 21.377747774124146,
+  "test_mape": 0.15611321106553078,
+  "test_wmape": 0.10934251919388771,
+  "total_optimizer_steps": 9888,
+  "avg_epoch_train_s": 1.7015797096548728,
+  "avg_epoch_validation_s": 2.2191902356626145,
+  "cuda_peak_allocated_bytes": 189810176
+}

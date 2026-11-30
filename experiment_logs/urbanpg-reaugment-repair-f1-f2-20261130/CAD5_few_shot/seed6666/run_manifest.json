@@ -1,0 +1,20 @@
+{
+  "city": "CAD5_few_shot",
+  "seed": 6666,
+  "arms": [
+    "F1",
+    "F2"
+  ],
+  "source_checkpoint": "/home/zhaozhiyuan/urbanpg_fewshot_20261129/checkpoints/source_pretrain_seed6666_attempt3/best_model.pth",
+  "source_sha256": "630a1c3a25648e3cde7c2e457c058cc9f92f266fc18c1b5b326aa267a8e6fbe3",
+  "timestamp_unix": 1796028102.399548,
+  "git_commit": null,
+  "F1": {
+    "from": "E1",
+    "artifact_sha256": "a0a84992fe4f699a7effb30bbb58cc67357d64bc276aae9d3b585573a5bec016"
+  },
+  "F2": {
+    "from": "E2",
+    "artifact_sha256": "36624b043b5d7dfda32d4df5413890153da812fae5119de066f04dba9e9d5234"
+  }
+}
