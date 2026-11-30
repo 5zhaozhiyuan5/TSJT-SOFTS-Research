@@ -220,6 +220,7 @@ class FixedMixBatchSampler(torch.utils.data.Sampler):
         self.real_count, self.synthetic_count = real_count, synthetic_count
         self.batch_size, self.steps, self.ratio, self.seed = batch_size, steps, ratio, seed
         self.epoch = 0
+        self.synthetic_prob = None
 
     def __len__(self):
         return self.steps
@@ -238,7 +239,12 @@ class FixedMixBatchSampler(torch.utils.data.Sampler):
             real_n = int(np.sum(selected == 0))
             synth_n = int(np.sum(selected == 1))
             indices = list(rng.integers(0, self.real_count, size=real_n))
-            indices += list(self.real_count + rng.integers(0, self.synthetic_count, size=synth_n))
+            if self.synthetic_prob is None:
+                synth_ids = rng.integers(0, self.synthetic_count, size=synth_n)
+            else:
+                synth_ids = rng.choice(self.synthetic_count, size=synth_n,
+                                       replace=True, p=self.synthetic_prob)
+            indices += list(self.real_count + synth_ids)
             rng.shuffle(indices)
             yield [int(v) for v in indices]
 
@@ -386,7 +392,7 @@ def main():
                 target_train_mae=last_real_mae, batch_size=8, exploration=.2)
             record.update({"epoch":i, "fusion":"oats"})
             with open(fusion_log, "a", encoding="utf8") as ff:
-                ff.write(json.dumps(record, ensure_ascii=False) + "\\n")
+                ff.write(json.dumps(record, ensure_ascii=False) + "\n")
             print("[oats-rescore] " + json.dumps(record), flush=True)
         epoch_fusion_logs = []
         # train
@@ -485,11 +491,11 @@ def main():
             for key in epoch_fusion_logs[0]:
                 diag[key] = float(np.mean([d[key] for d in epoch_fusion_logs]))
             with open(fusion_log, "a", encoding="utf8") as ff:
-                ff.write(json.dumps(diag, ensure_ascii=False) + "\\n")
+                ff.write(json.dumps(diag, ensure_ascii=False) + "\n")
         if args.fusion == "sempo":
             diag = {"epoch":i,"fusion":"sempo",**engine.spectral_module.diagnostics()}
             with open(fusion_log, "a", encoding="utf8") as ff:
-                ff.write(json.dumps(diag, ensure_ascii=False) + "\\n")
+                ff.write(json.dumps(diag, ensure_ascii=False) + "\n")
         print(f"[SPLIT_LOSS] epoch={i} "
               f"real_mae={np.nanmean(train_real_mae):.6f} "
               f"synthetic_mae={np.nanmean(train_synthetic_mae) if np.isfinite(train_synthetic_mae).any() else float('nan'):.6f}")
