@@ -261,12 +261,13 @@ def run_faf(args, train_ds, valid_ds, test_ds, scaler, val_ids, test_ids, device
         train_seconds += time.time() - t0
         val = evaluate_model(model, valid_ds, val_ids, scaler, device)
         delta = prompt_delta(before, model)
+        rho_epoch_values = [r["rho_positive_fraction"] for r in epoch_rows if "rho_positive_fraction" in r]
         epoch_record = {
             "epoch": epoch, "method": args.method, "validation_mae": val["mae"],
             "validation_rmse": val["rmse"], "validation_horizon_mae": val["horizon_mae"],
             "prompt_delta_l2": delta,
             "mean_train_loss": float(np.mean([r["loss"] for r in epoch_rows])),
-            "mean_rho_positive_fraction": float(np.mean([r.get("rho_positive_fraction", np.nan) for r in epoch_rows])),
+            "mean_rho_positive_fraction": float(np.mean(rho_epoch_values)) if rho_epoch_values else None,
             "mean_aug_acceptance": float(np.mean([r.get("augmentation_acceptance", 0.0) for r in epoch_rows])),
             "reference_pretrain": ref_info,
             "cuda_peak_allocated_bytes": int(torch.cuda.max_memory_allocated(device)) if device.type == "cuda" else 0,
