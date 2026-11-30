@@ -125,16 +125,20 @@ class DynamicTrafficPrompt(nn.Module):
     Output residual prompts: [B,N,D].
     """
 
-    def __init__(self, d_model=256, state_dim=128, memory_size=8, dropout=0.1,
-                 init_prompt_scale=0.25):
+    def __init__(self, d_model=256, state_dim=128, memory_size=8, memory_heads=4,
+                 dropout=0.1, init_prompt_scale=0.25):
         super().__init__()
         if memory_size < 2:
             raise ValueError("memory_size must be at least 2")
         if state_dim < 16:
             raise ValueError("state_dim must be at least 16")
+        if memory_heads < 1 or d_model % memory_heads != 0:
+            raise ValueError("d_model must be divisible by memory_heads")
         self.d_model = int(d_model)
         self.state_dim = int(state_dim)
         self.memory_size = int(memory_size)
+        self.memory_heads = int(memory_heads)
+        self.head_dim = self.d_model // self.memory_heads
 
         # Two temporal receptive fields capture local fluctuations and slower
         # traffic evolution. The input explicitly contains level, first and
@@ -169,10 +173,12 @@ class DynamicTrafficPrompt(nn.Module):
             nn.GELU(),
             nn.LayerNorm(d_model),
         )
-        self.memory_keys = nn.Parameter(torch.empty(memory_size, d_model))
-        self.memory_values = nn.Parameter(torch.empty(memory_size, d_model))
-        nn.init.xavier_uniform_(self.memory_keys)
-        nn.init.xavier_uniform_(self.memory_values)
+        self.memory_keys = nn.Parameter(torch.empty(memory_size, memory_heads, self.head_dim))
+        self.memory_values = nn.Parameter(torch.empty(memory_size, memory_heads, self.head_dim))
+        # Queries are LayerNorm-scaled; a wider key initialization avoids a
+        # near-uniform memory softmax at initialization.
+        nn.init.normal_(self.memory_keys, mean=0.0, std=0.5)
+        nn.init.xavier_uniform_(self.memory_values.reshape(memory_size, d_model))
 
         self.gate = nn.Sequential(
             nn.Linear(d_model * 3, d_model),
@@ -213,10 +219,12 @@ class DynamicTrafficPrompt(nn.Module):
 
         base = base_node_embeddings.unsqueeze(0).expand(batch, -1, -1)
         query = self.query_projection(torch.cat((state, base), dim=-1))
-        logits = torch.einsum("bnd,kd->bnk", query, self.memory_keys)
-        logits = logits / math.sqrt(self.d_model)
+        query_heads = query.reshape(batch, nodes, self.memory_heads, self.head_dim)
+        logits = torch.einsum("bnhd,mhd->bnhm", query_heads, self.memory_keys)
+        logits = logits / math.sqrt(self.head_dim)
         attention = torch.softmax(logits, dim=-1)
-        retrieved = torch.einsum("bnk,kd->bnd", attention, self.memory_values)
+        retrieved_heads = torch.einsum("bnhm,mhd->bnhd", attention, self.memory_values)
+        retrieved = retrieved_heads.reshape(batch, nodes, self.d_model)
 
         gate = self.gate(torch.cat((state, base, retrieved), dim=-1))
         candidate = self.prompt_projection(torch.cat((state, retrieved), dim=-1))
@@ -225,7 +233,7 @@ class DynamicTrafficPrompt(nn.Module):
         delta = candidate * gate * scale
 
         with torch.no_grad():
-            mean_usage = attention.detach().mean(dim=(0, 1))
+            mean_usage = attention.detach().mean(dim=(0, 1, 2))
             entropy = -(attention.detach().clamp_min(1e-8) *
                         attention.detach().clamp_min(1e-8).log()).sum(dim=-1)
             usage_entropy = -(mean_usage.clamp_min(1e-8) *
@@ -237,7 +245,7 @@ class DynamicTrafficPrompt(nn.Module):
             top1 = top1 / top1.sum().clamp_min(1.0)
             base_norm = base.detach().norm(dim=-1).mean().clamp_min(1e-8)
             delta_norm = delta.detach().norm(dim=-1).mean()
-            normalized_keys = F.normalize(self.memory_keys.detach(), dim=-1)
+            normalized_keys = F.normalize(self.memory_keys.detach().reshape(self.memory_size, self.d_model), dim=-1)
             gram = normalized_keys @ normalized_keys.transpose(0, 1)
             off_diagonal = gram - torch.eye(
                 self.memory_size, device=gram.device, dtype=gram.dtype
@@ -304,8 +312,8 @@ class UrbanPG(nn.Module):
         self.st_module =  model_p.st_module
         self.regression_layer = model_p.regression_layer
 
-    def enable_dynamic_prompt(self, memory_size=8, state_dim=128, dropout=0.1,
-                               init_prompt_scale=0.25):
+    def enable_dynamic_prompt(self, memory_size=8, state_dim=128, memory_heads=4,
+                               dropout=0.1, init_prompt_scale=0.25):
         """Attach DTPP to the target adaptation model; backbone stays frozen."""
         if self.dynamic_prompt is not None:
             raise RuntimeError("DTPP is already enabled on this model")
@@ -313,6 +321,7 @@ class UrbanPG(nn.Module):
             d_model=self.node_emb.shape[0],
             state_dim=state_dim,
             memory_size=memory_size,
+            memory_heads=memory_heads,
             dropout=dropout,
             init_prompt_scale=init_prompt_scale,
         ).to(device=self.node_emb.device, dtype=self.node_emb.dtype)
