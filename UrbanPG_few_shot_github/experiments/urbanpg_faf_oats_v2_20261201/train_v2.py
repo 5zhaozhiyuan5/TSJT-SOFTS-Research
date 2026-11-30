@@ -561,7 +561,7 @@ def train_oats(args, train_ds, valid_ds, test_ds, scaler, ref_x, ref_y,
             "mean_generator_acceptance": float(np.mean([r.get("generator_acceptance_rate", 0.0) for r in epoch_rows])),
             "cluster_phi": cache.phi.tolist(),
             "cluster_sizes": cache.sizes.tolist(),
-            "generator_fit": getattr(generator, "fit_info", {}) if generator else {},
+            "generator_fit": ({k: v for k, v in generator.fit_info.items() if k != "generator_history"} if generator else {}),
             "cuda_peak_allocated_bytes": int(torch.cuda.max_memory_allocated(device)) if device.type == "cuda" else 0,
         }
         append_jsonl(Path(out_dir) / "epoch_metrics.jsonl", epoch_record)
@@ -586,7 +586,7 @@ def train_oats(args, train_ds, valid_ds, test_ds, scaler, ref_x, ref_y,
         "cluster_count": int(len(cache.sizes)), "cluster_sizes": cache.sizes.tolist(),
         "cluster_phi_final": cache.phi.tolist(), "snr_threshold_db": args.snr_threshold_db,
         "epsilon": args.epsilon, "cache_beta": args.cache_beta,
-        "generator_fit": getattr(generator, "fit_info", {}) if generator else {},
+        "generator_fit": ({k: v for k, v in generator.fit_info.items() if k != "generator_history"} if generator else {}),
     })
 
 
