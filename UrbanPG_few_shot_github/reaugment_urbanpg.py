@@ -275,6 +275,66 @@ class UrbanPGReAugment(ReAugmentPipeline):
         finally:
             self._generation_phase = False
 
+    def _train_vmae(self):
+        """Same upstream VMAE objective, but logs reconstruction and KL separately."""
+        from torch.utils.data import DataLoader, TensorDataset
+        from torch import optim
+        import torch.nn.functional as F
+        from model.iTransformer import Model as ITransformerModel
+
+        self._set_seed(self._augment_seed())
+        x, y, xm, ym, _ = self.anchor_tensors
+        total_length = self._vmae_total_len()
+        args = self._build_model_args(
+            enc_in=x.shape[-1], lr=self.cfg.vmae_lr,
+            batch_size=self.cfg.vmae_batch_size,
+            seq_len=total_length, pred_len=total_length)
+        vmae = ITransformerModel(args, cat_mode="E_cat",
+                                 mask_rate=self.cfg.mask_rate).float().to(self.device)
+        loader = DataLoader(TensorDataset(x, y, xm, ym),
+                            batch_size=self.cfg.vmae_batch_size, shuffle=True,
+                            num_workers=self.cfg.num_workers, drop_last=True)
+        optimizer = optim.Adam(vmae.parameters(), lr=self.cfg.vmae_lr)
+        vmae.train()
+        path = self._metrics_dir / "vmae_updates.jsonl"
+        step = 0
+        with path.open("w", encoding="utf8") as stream:
+            for epoch in range(1, self.cfg.vmae_epochs + 1):
+                losses = []
+                for bx, by, bxm, bym in loader:
+                    step += 1
+                    bx, by, bxm, bym = (v.to(self.device) for v in (bx, by, bxm, bym))
+                    inp, mark = self._build_vmae_sequence(bx, by, bxm, bym)
+                    decoder_inp = torch.zeros_like(inp)
+                    optimizer.zero_grad()
+                    recon, kl = vmae.reconstruction(inp, mark, decoder_inp, mark)
+                    rec_loss = F.mse_loss(recon, inp)
+                    kl_loss = kl.mean()
+                    total = rec_loss + self.cfg.vmae_kl_beta * kl_loss
+                    total.backward()
+                    grad_norm = sum(p.grad.detach().float().square().sum().item()
+                                    for p in vmae.parameters() if p.grad is not None) ** .5
+                    if not np.isfinite([total.item(), rec_loss.item(), kl_loss.item(), grad_norm]).all():
+                        raise FloatingPointError("Nonfinite VMAE loss or gradient")
+                    optimizer.step()
+                    row = {"epoch": epoch, "step": step, "batch_size": int(bx.shape[0]),
+                           "reconstruction_mse": float(rec_loss.item()),
+                           "kl_loss": float(kl_loss.item()),
+                           "kl_beta": float(self.cfg.vmae_kl_beta),
+                           "total_loss": float(total.item()),
+                           "grad_norm": float(grad_norm),
+                           "cuda_peak_allocated_bytes": int(torch.cuda.max_memory_allocated(self.device))
+                               if self.device.type == "cuda" else None,
+                           "elapsed_s": round(time.monotonic() - self._start_time, 2)}
+                    stream.write(json.dumps(row) + "\n")
+                    stream.flush()
+                    losses.append(total.item())
+                print(f"[vmae] epoch {epoch}/{self.cfg.vmae_epochs} "
+                      f"loss={np.mean(losses):.6f} steps={len(losses)}", flush=True)
+        if self.cfg.save_checkpoints:
+            torch.save(vmae.state_dict(), os.path.join(self.output_dir, "vmae_stage_b.pth"))
+        return vmae
+
     def _grpo_finetune_prior(self, vmae):
         # Preserve the vendored objective and optimizer; record the GRPO group statistics.
         from torch.utils.data import DataLoader, TensorDataset
