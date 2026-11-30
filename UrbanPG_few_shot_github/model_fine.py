@@ -219,11 +219,10 @@ class DynamicTrafficPrompt(nn.Module):
         retrieved = torch.einsum("bnk,kd->bnd", attention, self.memory_values)
 
         gate = self.gate(torch.cat((state, base, retrieved), dim=-1))
-        candidate = torch.tanh(
-            self.prompt_projection(torch.cat((state, retrieved), dim=-1))
-        )
+        candidate = self.prompt_projection(torch.cat((state, retrieved), dim=-1))
+        candidate = torch.tanh(self.prompt_norm(candidate)) / math.sqrt(self.d_model)
         scale = self.prompt_scale.clamp(min=0.01, max=1.0)
-        delta = self.prompt_norm(candidate) * gate * scale
+        delta = candidate * gate * scale
 
         with torch.no_grad():
             mean_usage = attention.detach().mean(dim=(0, 1))
