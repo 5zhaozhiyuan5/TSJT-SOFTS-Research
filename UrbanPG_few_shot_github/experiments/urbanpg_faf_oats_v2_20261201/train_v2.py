@@ -97,7 +97,8 @@ def make_optimizer_for_reference(model, args):
     return make_optimizer(model, args.learning_rate * args.reference_lr_ratio, args.weight_decay)
 
 
-def pretrain_reference(reference, train_dataset, scaler, device, args, out_dir, rng):
+def pretrain_reference(reference, train_dataset, scaler, device, args, out_dir, rng,
+                       valid_dataset, val_ids):
     """Reference model starts from the same source checkpoint and sees 25% TRAIN only."""
     n_ref = max(1, int(round(len(train_dataset) * args.reference_pretrain_fraction)))
     ref_ids = sample_indices(rng, len(train_dataset), n_ref, replace=False)
@@ -111,13 +112,18 @@ def pretrain_reference(reference, train_dataset, scaler, device, args, out_dir, 
             x, y = batch_from_dataset(train_dataset, ids, device)
             row = train_step(reference, optimizer, x, y, scaler, clip=args.clip)
             losses.append(row["loss"])
+        val_metrics = evaluate_model(reference, valid_dataset, val_ids, scaler, device)
         record = {"epoch": epoch, "train_loss": float(np.mean(losses)),
+                  "reference_validation_mae": val_metrics["mae"],
+                  "reference_validation_rmse": val_metrics["rmse"],
+                  "reference_validation_horizon_mae": val_metrics["horizon_mae"],
                   "reference_pretrain_windows": n_ref}
         history.append(record)
         append_jsonl(Path(out_dir) / "reference_pretrain.jsonl", record)
     return optimizer, {"reference_pretrain_windows": n_ref,
                        "reference_pretrain_epochs": args.reference_pretrain_epochs,
-                       "reference_pretrain_loss_last": history[-1]["train_loss"]}
+                       "reference_pretrain_loss_last": history[-1]["train_loss"],
+                       "reference_validation_mae_last": history[-1]["reference_validation_mae"]}
 
 
 def _save_best(model, path, epoch, val_metrics, best_val):
@@ -159,7 +165,7 @@ def run_faf(args, train_ds, valid_ds, test_ds, scaler, val_ids, test_ids, device
     ref_info = {}
     if reference is not None:
         reference_optimizer, ref_info = pretrain_reference(
-            reference, train_ds, scaler, device, args, out_dir, rng
+            reference, train_ds, scaler, device, args, out_dir, rng, valid_ds, val_ids
         )
 
     n_target = max(1, int(round(args.candidate_size * args.target_fraction)))
