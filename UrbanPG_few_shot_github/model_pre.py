@@ -51,10 +51,25 @@ class DLGA(nn.Module):
         query = torch.softmax(query / math.sqrt(self.d_model), dim=-1)
         key = torch.softmax(key / math.sqrt(self.d_model), dim=-1)
         t_emb_k = torch.softmax(t_emb.permute(0,3,2,1) / math.sqrt(self.d_model), dim=-1)
-        node_emb_k = torch.softmax(node_emb.t() / math.sqrt(self.d_model), dim=-1)
-        
+        # Keep the official static-node path numerically unchanged. DTPP may
+        # optionally supply per-window node embeddings [B, D, N].
+        if node_emb.dim() == 2:
+            node_emb_k = torch.softmax(node_emb.t() / math.sqrt(self.d_model), dim=-1)
+        elif node_emb.dim() == 3:
+            if node_emb.shape[0] != input.shape[0] or node_emb.shape[1] != self.d_model or node_emb.shape[2] != input.shape[2]:
+                raise ValueError(
+                    f"Dynamic node embedding must be [B,{self.d_model},{input.shape[2]}], "
+                    f"got {tuple(node_emb.shape)}"
+                )
+            node_emb_k = torch.softmax(node_emb.transpose(1, 2) / math.sqrt(self.d_model), dim=-1)
+        else:
+            raise ValueError(f"node_emb must be rank 2 or 3, got rank {node_emb.dim()}")
+
         kv = torch.einsum("btnx, btny->btxy", key, value)
-        node_emb_v = torch.einsum("nx, btny->btxy", node_emb_k, value)
+        if node_emb.dim() == 2:
+            node_emb_v = torch.einsum("nx, btny->btxy", node_emb_k, value)
+        else:
+            node_emb_v = torch.einsum("bnx, btny->btxy", node_emb_k, value)
         t_emb_v = torch.einsum("btnx, btny->btxy", t_emb_k, value)
 
         out = torch.einsum("btnx, btxy->btny", query, (kv + node_emb_v + t_emb_v))
