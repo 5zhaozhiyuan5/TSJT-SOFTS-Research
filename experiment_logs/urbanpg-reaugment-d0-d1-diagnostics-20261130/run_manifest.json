@@ -1,0 +1,12 @@
+{
+  "branch": "experiment/urbanpg-reaugment-d0-d1-diagnostics-20261130",
+  "commit": "b47c9478dc6f9b7a367c48ad6171febfef8023f8",
+  "experiment": "D1 E0 real-only control",
+  "dataset": "CAD5_few_shot",
+  "seed": 6666,
+  "batch_size": 16,
+  "steps_per_epoch": 32,
+  "pretrained_checkpoint": "/home/zhaozhiyuan/urbanpg_fewshot_20261129/checkpoints/source_pretrain_seed6666_attempt3/best_model.pth",
+  "pretraining_run": false,
+  "gpu_note": "No unrelated process stopped; current GPU workload observed before launch."
+}

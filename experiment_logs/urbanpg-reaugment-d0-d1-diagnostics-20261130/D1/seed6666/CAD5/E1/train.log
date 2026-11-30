@@ -1,0 +1,1881 @@
+2026-11-30 13:41:09
+当前进程ID: 904984
+[ReAugment] real=509, synthetic_pool=766, sampling_ratio=0.25, aug_weight=0.25; validation/test unchanged.
+Namespace(device='cuda:0', data='./data/CAD5_few_shot', input_dim=3, channels=256, num_nodes=211, input_len=12, output_len=12, batch_size=16, learning_rate=0.001, augmented_pt='/home/zhaozhiyuan/urbanpg_reaugment_d0_d1_diagnostics_20261130/artifacts/D1/seed6666/CAD5/vmae_only_train.pt', aug_weight=0.25, synthetic_ratio=0.25, steps_per_epoch=32, seed=6666, workers=0, pretrained_weights_path='/home/zhaozhiyuan/urbanpg_fewshot_20261129/checkpoints/source_pretrain_seed6666_attempt3/best_model.pth', dropout=0.1, weight_decay=0.0001, epochs=500, print_every=50, save='/home/zhaozhiyuan/urbanpg_reaugment_d0_d1_diagnostics_20261130/runs/D1/seed6666/CAD5/E1/', es_patience=100)
+[backbone] loading: /home/zhaozhiyuan/urbanpg_fewshot_20261129/checkpoints/source_pretrain_seed6666_attempt3/best_model.pth
+权重导入成功！
+Ranger optimizer loaded. 
+Gradient Centralization usage = True
+GC applied to both conv and fc layers
+The number of parameters: 662284
+UrbanPG(
+  (t_emb): TemporalEmbedding()
+  (conv): Sequential(
+    (0): Conv2d(12, 256, kernel_size=(1, 1), stride=(1, 1))
+    (1): ReLU()
+  )
+  (st_module): ST_Encoder(
+    (attn): DLGA(
+      (qkv): Sequential(
+        (0): Conv2d(256, 768, kernel_size=(1, 1), stride=(1, 1))
+        (1): ReLU()
+        (2): Dropout(p=0.1, inplace=False)
+      )
+      (concat): Sequential(
+        (0): Conv2d(256, 256, kernel_size=(1, 1), stride=(1, 1))
+        (1): ReLU()
+        (2): Dropout(p=0.1, inplace=False)
+      )
+    )
+    (mlp): Sequential(
+      (0): Conv2d(256, 512, kernel_size=(1, 1), stride=(1, 1))
+      (1): GELU(approximate='none')
+      (2): Dropout(p=0.1, inplace=False)
+      (3): Conv2d(512, 256, kernel_size=(1, 1), stride=(1, 1))
+      (4): Dropout(p=0.1, inplace=False)
+    )
+    (norm1): LayerNorm()
+    (norm2): LayerNorm()
+  )
+  (regression_layer): Conv2d(256, 12, kernel_size=(1, 1), stride=(1, 1))
+)
+Parameter: node_emb | Shape: torch.Size([256, 211]) | Requires Grad: True
+Parameter: shared_embed | Shape: torch.Size([1, 256]) | Requires Grad: True
+Parameter: t_emb.time_day1 | Shape: torch.Size([288, 256]) | Requires Grad: True
+Parameter: t_emb.time_week1 | Shape: torch.Size([7, 256]) | Requires Grad: True
+Parameter: conv.0.weight | Shape: torch.Size([256, 12, 1, 1]) | Requires Grad: False
+Parameter: conv.0.bias | Shape: torch.Size([256]) | Requires Grad: False
+Parameter: st_module.attn.qkv.0.weight | Shape: torch.Size([768, 256, 1, 1]) | Requires Grad: False
+Parameter: st_module.attn.qkv.0.bias | Shape: torch.Size([768]) | Requires Grad: False
+Parameter: st_module.attn.concat.0.weight | Shape: torch.Size([256, 256, 1, 1]) | Requires Grad: False
+Parameter: st_module.attn.concat.0.bias | Shape: torch.Size([256]) | Requires Grad: False
+Parameter: st_module.mlp.0.weight | Shape: torch.Size([512, 256, 1, 1]) | Requires Grad: False
+Parameter: st_module.mlp.0.bias | Shape: torch.Size([512]) | Requires Grad: False
+Parameter: st_module.mlp.3.weight | Shape: torch.Size([256, 512, 1, 1]) | Requires Grad: False
+Parameter: st_module.mlp.3.bias | Shape: torch.Size([256]) | Requires Grad: False
+Parameter: regression_layer.weight | Shape: torch.Size([12, 256, 1, 1]) | Requires Grad: False
+Parameter: regression_layer.bias | Shape: torch.Size([12]) | Requires Grad: False
+start training...
+/home/zhaozhiyuan/urbanpg_reaugment_d0_d1_diagnostics_20261130/source/UrbanPG_few_shot_github/ranger21.py:115: UserWarning: This overload of addcmul_ is deprecated:
+	addcmul_(Number value, Tensor tensor1, Tensor tensor2)
+Consider using one of the following signatures instead:
+	addcmul_(Tensor tensor1, Tensor tensor2, *, Number value) (Triggered internally at /opt/conda/conda-bld/pytorch_1708025845868/work/torch/csrc/utils/python_arg_parser.cpp:1630.)
+  exp_avg_sq.mul_(beta2).addcmul_(1 - beta2, grad, grad)
+Iter: 000, Train Loss: 24.4534, Train RMSE: 41.6945, Train MAPE: 15.9647, Train WMAPE: 0.2621
+Epoch: 001, Training Time: 0.5268 secs
+Epoch: 001, Inference Time: 0.3136 secs
+[SPLIT_LOSS] epoch=1 real_mae=23.007179 synthetic_mae=20.859911
+Epoch: 001, Train Loss: 22.7589, Train RMSE: 34.7155, Train MAPE: 13.4338, Train WMAPE: 0.1992, 
+Epoch: 001, Valid Loss: 23.8641, Valid RMSE: 32.8678, Valid MAPE: 0.3653, Valid WMAPE: 0.2881
+[CHECKPOINT] best_val_mae=23.864116 epoch=1
+Iter: 000, Train Loss: 16.1623, Train RMSE: 24.1521, Train MAPE: 15.1072, Train WMAPE: 0.1602
+Epoch: 002, Training Time: 0.1470 secs
+Epoch: 002, Inference Time: 0.3004 secs
+[SPLIT_LOSS] epoch=2 real_mae=22.918083 synthetic_mae=23.093307
+Epoch: 002, Train Loss: 22.9038, Train RMSE: 35.9927, Train MAPE: 14.0315, Train WMAPE: 0.2156, 
+Epoch: 002, Valid Loss: 23.3143, Valid RMSE: 32.2922, Valid MAPE: 0.3460, Valid WMAPE: 0.2762
+[CHECKPOINT] best_val_mae=23.314335 epoch=2
+Iter: 000, Train Loss: 27.1575, Train RMSE: 36.7285, Train MAPE: 20.1111, Train WMAPE: 0.1872
+Epoch: 003, Training Time: 0.1482 secs
+Epoch: 003, Inference Time: 0.3040 secs
+[SPLIT_LOSS] epoch=3 real_mae=21.656354 synthetic_mae=21.420992
+Epoch: 003, Train Loss: 21.6254, Train RMSE: 34.5783, Train MAPE: 14.6284, Train WMAPE: 0.2083, 
+Epoch: 003, Valid Loss: 22.7498, Valid RMSE: 31.6991, Valid MAPE: 0.3273, Valid WMAPE: 0.2645
+[CHECKPOINT] best_val_mae=22.749849 epoch=3
+Iter: 000, Train Loss: 21.1884, Train RMSE: 29.3696, Train MAPE: 21.0748, Train WMAPE: 0.2045
+Epoch: 004, Training Time: 0.1490 secs
+Epoch: 004, Inference Time: 0.2867 secs
+[SPLIT_LOSS] epoch=4 real_mae=21.862842 synthetic_mae=20.435925
+Epoch: 004, Train Loss: 21.6667, Train RMSE: 33.5329, Train MAPE: 14.9294, Train WMAPE: 0.1892, 
+Epoch: 004, Valid Loss: 22.0127, Valid RMSE: 30.9191, Valid MAPE: 0.3051, Valid WMAPE: 0.2508
+[CHECKPOINT] best_val_mae=22.012668 epoch=4
+Iter: 000, Train Loss: 18.8782, Train RMSE: 32.9491, Train MAPE: 17.7795, Train WMAPE: 0.1676
+Epoch: 005, Training Time: 0.1507 secs
+Epoch: 005, Inference Time: 0.2891 secs
+[SPLIT_LOSS] epoch=5 real_mae=19.760589 synthetic_mae=20.564568
+Epoch: 005, Train Loss: 19.8495, Train RMSE: 32.7324, Train MAPE: 14.6403, Train WMAPE: 0.1837, 
+Epoch: 005, Valid Loss: 21.2636, Valid RMSE: 30.1126, Valid MAPE: 0.2846, Valid WMAPE: 0.2382
+[CHECKPOINT] best_val_mae=21.263602 epoch=5
+Iter: 000, Train Loss: 18.4991, Train RMSE: 34.2289, Train MAPE: 23.5109, Train WMAPE: 0.1915
+Epoch: 006, Training Time: 0.1487 secs
+Epoch: 006, Inference Time: 0.2822 secs
+[SPLIT_LOSS] epoch=6 real_mae=19.941028 synthetic_mae=19.419100
+Epoch: 006, Train Loss: 19.8568, Train RMSE: 31.3211, Train MAPE: 16.1379, Train WMAPE: 0.1761, 
+Epoch: 006, Valid Loss: 20.6707, Valid RMSE: 29.4634, Valid MAPE: 0.2710, Valid WMAPE: 0.2293
+[CHECKPOINT] best_val_mae=20.670662 epoch=6
+Iter: 000, Train Loss: 22.5834, Train RMSE: 35.8959, Train MAPE: 2.0228, Train WMAPE: 0.2322
+Epoch: 007, Training Time: 0.1467 secs
+Epoch: 007, Inference Time: 0.2843 secs
+[SPLIT_LOSS] epoch=7 real_mae=18.685264 synthetic_mae=19.064259
+Epoch: 007, Train Loss: 18.7721, Train RMSE: 31.0105, Train MAPE: 17.8931, Train WMAPE: 0.1816, 
+Epoch: 007, Valid Loss: 19.9505, Valid RMSE: 28.6772, Valid MAPE: 0.2575, Valid WMAPE: 0.2199
+[CHECKPOINT] best_val_mae=19.950514 epoch=7
+Iter: 000, Train Loss: 21.1639, Train RMSE: 31.8637, Train MAPE: 14.7154, Train WMAPE: 0.1858
+Epoch: 008, Training Time: 0.1494 secs
+Epoch: 008, Inference Time: 0.2931 secs
+[SPLIT_LOSS] epoch=8 real_mae=18.851474 synthetic_mae=18.112252
+Epoch: 008, Train Loss: 18.8052, Train RMSE: 30.7003, Train MAPE: 17.5852, Train WMAPE: 0.1728, 
+Epoch: 008, Valid Loss: 19.3010, Valid RMSE: 27.9266, Valid MAPE: 0.2493, Valid WMAPE: 0.2126
+[CHECKPOINT] best_val_mae=19.300966 epoch=8
+Iter: 000, Train Loss: 19.9180, Train RMSE: 39.6533, Train MAPE: 26.7633, Train WMAPE: 0.2056
+Epoch: 009, Training Time: 0.1481 secs
+Epoch: 009, Inference Time: 0.2912 secs
+[SPLIT_LOSS] epoch=9 real_mae=17.795111 synthetic_mae=17.995661
+Epoch: 009, Train Loss: 17.7468, Train RMSE: 29.0815, Train MAPE: 18.4532, Train WMAPE: 0.1640, 
+Epoch: 009, Valid Loss: 18.7986, Valid RMSE: 27.3237, Valid MAPE: 0.2432, Valid WMAPE: 0.2070
+[CHECKPOINT] best_val_mae=18.798610 epoch=9
+Iter: 000, Train Loss: 17.9076, Train RMSE: 28.8905, Train MAPE: 7.8096, Train WMAPE: 0.1678
+Epoch: 010, Training Time: 0.1509 secs
+Epoch: 010, Inference Time: 0.3047 secs
+[SPLIT_LOSS] epoch=10 real_mae=18.042374 synthetic_mae=17.784425
+Epoch: 010, Train Loss: 18.0157, Train RMSE: 29.3922, Train MAPE: 18.3221, Train WMAPE: 0.1567, 
+Epoch: 010, Valid Loss: 18.2421, Valid RMSE: 26.6226, Valid MAPE: 0.2384, Valid WMAPE: 0.2014
+[CHECKPOINT] best_val_mae=18.242106 epoch=10
+Iter: 000, Train Loss: 16.8190, Train RMSE: 26.7284, Train MAPE: 8.8126, Train WMAPE: 0.1424
+Epoch: 011, Training Time: 0.1490 secs
+Epoch: 011, Inference Time: 0.2761 secs
+[SPLIT_LOSS] epoch=11 real_mae=16.523089 synthetic_mae=16.289656
+Epoch: 011, Train Loss: 16.5328, Train RMSE: 27.4291, Train MAPE: 16.5813, Train WMAPE: 0.1506, 
+Epoch: 011, Valid Loss: 17.7612, Valid RMSE: 25.9995, Valid MAPE: 0.2355, Valid WMAPE: 0.1968
+[CHECKPOINT] best_val_mae=17.761186 epoch=11
+Iter: 000, Train Loss: 13.6182, Train RMSE: 22.9569, Train MAPE: 23.4688, Train WMAPE: 0.1496
+Epoch: 012, Training Time: 0.1501 secs
+Epoch: 012, Inference Time: 0.2896 secs
+[SPLIT_LOSS] epoch=12 real_mae=16.327407 synthetic_mae=15.299555
+Epoch: 012, Train Loss: 16.2966, Train RMSE: 26.7396, Train MAPE: 18.9923, Train WMAPE: 0.1466, 
+Epoch: 012, Valid Loss: 17.4100, Valid RMSE: 25.5477, Valid MAPE: 0.2311, Valid WMAPE: 0.1928
+[CHECKPOINT] best_val_mae=17.410020 epoch=12
+Iter: 000, Train Loss: 15.7675, Train RMSE: 29.0703, Train MAPE: 25.5470, Train WMAPE: 0.1794
+Epoch: 013, Training Time: 0.1472 secs
+Epoch: 013, Inference Time: 0.2909 secs
+[SPLIT_LOSS] epoch=13 real_mae=15.213811 synthetic_mae=14.610979
+Epoch: 013, Train Loss: 15.2324, Train RMSE: 25.3780, Train MAPE: 19.0519, Train WMAPE: 0.1458, 
+Epoch: 013, Valid Loss: 17.0152, Valid RMSE: 25.0181, Valid MAPE: 0.2259, Valid WMAPE: 0.1881
+[CHECKPOINT] best_val_mae=17.015154 epoch=13
+Iter: 000, Train Loss: 20.7021, Train RMSE: 31.6060, Train MAPE: 5.7196, Train WMAPE: 0.1287
+Epoch: 014, Training Time: 0.1482 secs
+Epoch: 014, Inference Time: 0.2917 secs
+[SPLIT_LOSS] epoch=14 real_mae=15.265716 synthetic_mae=14.630965
+Epoch: 014, Train Loss: 15.2777, Train RMSE: 25.2153, Train MAPE: 16.8037, Train WMAPE: 0.1426, 
+Epoch: 014, Valid Loss: 16.6335, Valid RMSE: 24.5001, Valid MAPE: 0.2219, Valid WMAPE: 0.1840
+[CHECKPOINT] best_val_mae=16.633508 epoch=14
+Iter: 000, Train Loss: 14.3025, Train RMSE: 24.9699, Train MAPE: 39.4649, Train WMAPE: 0.1833
+Epoch: 015, Training Time: 0.1506 secs
+Epoch: 015, Inference Time: 0.2952 secs
+[SPLIT_LOSS] epoch=15 real_mae=15.247152 synthetic_mae=15.708314
+Epoch: 015, Train Loss: 15.2221, Train RMSE: 25.0179, Train MAPE: 17.8222, Train WMAPE: 0.1416, 
+Epoch: 015, Valid Loss: 16.3162, Valid RMSE: 24.0879, Valid MAPE: 0.2157, Valid WMAPE: 0.1802
+[CHECKPOINT] best_val_mae=16.316180 epoch=15
+Iter: 000, Train Loss: 12.6531, Train RMSE: 21.8960, Train MAPE: 3.5020, Train WMAPE: 0.1342
+Epoch: 016, Training Time: 0.1500 secs
+Epoch: 016, Inference Time: 0.2815 secs
+[SPLIT_LOSS] epoch=16 real_mae=14.571857 synthetic_mae=15.670216
+Epoch: 016, Train Loss: 14.6120, Train RMSE: 24.7039, Train MAPE: 18.6550, Train WMAPE: 0.1406, 
+Epoch: 016, Valid Loss: 15.9933, Valid RMSE: 23.6483, Valid MAPE: 0.2116, Valid WMAPE: 0.1764
+[CHECKPOINT] best_val_mae=15.993260 epoch=16
+Iter: 000, Train Loss: 13.3770, Train RMSE: 21.5522, Train MAPE: 17.0004, Train WMAPE: 0.1208
+Epoch: 017, Training Time: 0.1473 secs
+Epoch: 017, Inference Time: 0.2856 secs
+[SPLIT_LOSS] epoch=17 real_mae=14.121520 synthetic_mae=13.661958
+Epoch: 017, Train Loss: 14.1066, Train RMSE: 23.1203, Train MAPE: 16.0995, Train WMAPE: 0.1311, 
+Epoch: 017, Valid Loss: 15.6860, Valid RMSE: 23.2156, Valid MAPE: 0.2070, Valid WMAPE: 0.1728
+[CHECKPOINT] best_val_mae=15.686027 epoch=17
+Iter: 000, Train Loss: 14.2612, Train RMSE: 23.2592, Train MAPE: 13.3522, Train WMAPE: 0.0993
+Epoch: 018, Training Time: 0.1495 secs
+Epoch: 018, Inference Time: 0.2917 secs
+[SPLIT_LOSS] epoch=18 real_mae=14.081589 synthetic_mae=12.994416
+Epoch: 018, Train Loss: 14.0372, Train RMSE: 22.9361, Train MAPE: 16.7221, Train WMAPE: 0.1264, 
+Epoch: 018, Valid Loss: 15.4414, Valid RMSE: 22.8885, Valid MAPE: 0.2025, Valid WMAPE: 0.1699
+[CHECKPOINT] best_val_mae=15.441380 epoch=18
+Iter: 000, Train Loss: 11.2701, Train RMSE: 18.1082, Train MAPE: 11.2297, Train WMAPE: 0.1160
+Epoch: 019, Training Time: 0.1483 secs
+Epoch: 019, Inference Time: 0.3094 secs
+[SPLIT_LOSS] epoch=19 real_mae=13.588619 synthetic_mae=12.807752
+Epoch: 019, Train Loss: 13.5661, Train RMSE: 22.5076, Train MAPE: 14.9424, Train WMAPE: 0.1324, 
+Epoch: 019, Valid Loss: 15.2044, Valid RMSE: 22.5599, Valid MAPE: 0.2008, Valid WMAPE: 0.1676
+[CHECKPOINT] best_val_mae=15.204400 epoch=19
+Iter: 000, Train Loss: 9.7143, Train RMSE: 15.5985, Train MAPE: 15.7176, Train WMAPE: 0.1091
+Epoch: 020, Training Time: 0.1490 secs
+Epoch: 020, Inference Time: 0.2830 secs
+[SPLIT_LOSS] epoch=20 real_mae=13.683309 synthetic_mae=13.172826
+Epoch: 020, Train Loss: 13.6981, Train RMSE: 22.6619, Train MAPE: 17.1956, Train WMAPE: 0.1294, 
+Epoch: 020, Valid Loss: 14.9715, Valid RMSE: 22.2226, Valid MAPE: 0.1978, Valid WMAPE: 0.1650
+[CHECKPOINT] best_val_mae=14.971462 epoch=20
+Iter: 000, Train Loss: 13.6271, Train RMSE: 21.6742, Train MAPE: 27.4332, Train WMAPE: 0.1236
+Epoch: 021, Training Time: 0.1496 secs
+Epoch: 021, Inference Time: 0.2869 secs
+[SPLIT_LOSS] epoch=21 real_mae=13.852234 synthetic_mae=12.434829
+Epoch: 021, Train Loss: 13.7056, Train RMSE: 21.8780, Train MAPE: 16.3082, Train WMAPE: 0.1227, 
+Epoch: 021, Valid Loss: 14.7495, Valid RMSE: 21.9216, Valid MAPE: 0.1938, Valid WMAPE: 0.1626
+[CHECKPOINT] best_val_mae=14.749481 epoch=21
+Iter: 000, Train Loss: 12.0189, Train RMSE: 21.6533, Train MAPE: 26.4022, Train WMAPE: 0.1136
+Epoch: 022, Training Time: 0.1511 secs
+Epoch: 022, Inference Time: 0.2911 secs
+[SPLIT_LOSS] epoch=22 real_mae=13.291038 synthetic_mae=14.792222
+Epoch: 022, Train Loss: 13.3568, Train RMSE: 22.5036, Train MAPE: 15.6270, Train WMAPE: 0.1261, 
+Epoch: 022, Valid Loss: 14.5372, Valid RMSE: 21.6186, Valid MAPE: 0.1900, Valid WMAPE: 0.1600
+[CHECKPOINT] best_val_mae=14.537180 epoch=22
+Iter: 000, Train Loss: 13.8923, Train RMSE: 20.2959, Train MAPE: 22.2092, Train WMAPE: 0.0959
+Epoch: 023, Training Time: 0.1487 secs
+Epoch: 023, Inference Time: 0.2969 secs
+[SPLIT_LOSS] epoch=23 real_mae=12.704163 synthetic_mae=12.817476
+Epoch: 023, Train Loss: 12.7149, Train RMSE: 21.1407, Train MAPE: 16.3928, Train WMAPE: 0.1195, 
+Epoch: 023, Valid Loss: 14.3805, Valid RMSE: 21.3779, Valid MAPE: 0.1910, Valid WMAPE: 0.1589
+[CHECKPOINT] best_val_mae=14.380541 epoch=23
+Iter: 000, Train Loss: 15.4245, Train RMSE: 24.5276, Train MAPE: 13.7661, Train WMAPE: 0.1257
+Epoch: 024, Training Time: 0.1472 secs
+Epoch: 024, Inference Time: 0.2989 secs
+[SPLIT_LOSS] epoch=24 real_mae=12.731945 synthetic_mae=11.693045
+Epoch: 024, Train Loss: 12.6953, Train RMSE: 20.6457, Train MAPE: 15.8063, Train WMAPE: 0.1191, 
+Epoch: 024, Valid Loss: 14.2524, Valid RMSE: 21.1995, Valid MAPE: 0.1881, Valid WMAPE: 0.1573
+[CHECKPOINT] best_val_mae=14.252403 epoch=24
+Iter: 000, Train Loss: 10.4037, Train RMSE: 20.2849, Train MAPE: 14.6424, Train WMAPE: 0.1402
+Epoch: 025, Training Time: 0.1475 secs
+Epoch: 025, Inference Time: 0.2904 secs
+[SPLIT_LOSS] epoch=25 real_mae=12.708176 synthetic_mae=12.608999
+Epoch: 025, Train Loss: 12.6529, Train RMSE: 20.8392, Train MAPE: 14.2220, Train WMAPE: 0.1199, 
+Epoch: 025, Valid Loss: 14.0890, Valid RMSE: 20.9500, Valid MAPE: 0.1870, Valid WMAPE: 0.1558
+[CHECKPOINT] best_val_mae=14.089030 epoch=25
+Iter: 000, Train Loss: 13.4273, Train RMSE: 24.3947, Train MAPE: 20.8234, Train WMAPE: 0.1158
+Epoch: 026, Training Time: 0.1501 secs
+Epoch: 026, Inference Time: 0.2977 secs
+[SPLIT_LOSS] epoch=26 real_mae=12.572915 synthetic_mae=12.950114
+Epoch: 026, Train Loss: 12.5901, Train RMSE: 20.9310, Train MAPE: 15.1666, Train WMAPE: 0.1139, 
+Epoch: 026, Valid Loss: 13.9386, Valid RMSE: 20.7249, Valid MAPE: 0.1846, Valid WMAPE: 0.1541
+[CHECKPOINT] best_val_mae=13.938586 epoch=26
+Iter: 000, Train Loss: 12.3284, Train RMSE: 22.3378, Train MAPE: 13.6110, Train WMAPE: 0.1404
+Epoch: 027, Training Time: 0.1487 secs
+Epoch: 027, Inference Time: 0.2929 secs
+[SPLIT_LOSS] epoch=27 real_mae=12.735422 synthetic_mae=12.961807
+Epoch: 027, Train Loss: 12.7039, Train RMSE: 20.7097, Train MAPE: 16.8525, Train WMAPE: 0.1131, 
+Epoch: 027, Valid Loss: 13.8169, Valid RMSE: 20.5547, Valid MAPE: 0.1820, Valid WMAPE: 0.1527
+[CHECKPOINT] best_val_mae=13.816910 epoch=27
+Iter: 000, Train Loss: 10.8980, Train RMSE: 21.7067, Train MAPE: 18.0588, Train WMAPE: 0.1160
+Epoch: 028, Training Time: 0.1496 secs
+Epoch: 028, Inference Time: 0.2974 secs
+[SPLIT_LOSS] epoch=28 real_mae=12.534459 synthetic_mae=12.470370
+Epoch: 028, Train Loss: 12.5634, Train RMSE: 20.7397, Train MAPE: 13.6037, Train WMAPE: 0.1118, 
+Epoch: 028, Valid Loss: 13.6834, Valid RMSE: 20.3500, Valid MAPE: 0.1812, Valid WMAPE: 0.1516
+[CHECKPOINT] best_val_mae=13.683418 epoch=28
+Iter: 000, Train Loss: 10.9032, Train RMSE: 19.5128, Train MAPE: 29.1636, Train WMAPE: 0.1092
+Epoch: 029, Training Time: 0.1457 secs
+Epoch: 029, Inference Time: 0.2846 secs
+[SPLIT_LOSS] epoch=29 real_mae=12.821988 synthetic_mae=12.353728
+Epoch: 029, Train Loss: 12.7962, Train RMSE: 20.7757, Train MAPE: 16.1356, Train WMAPE: 0.1115, 
+Epoch: 029, Valid Loss: 13.5583, Valid RMSE: 20.1544, Valid MAPE: 0.1801, Valid WMAPE: 0.1506
+[CHECKPOINT] best_val_mae=13.558255 epoch=29
+Iter: 000, Train Loss: 11.8923, Train RMSE: 18.6989, Train MAPE: 15.4440, Train WMAPE: 0.0975
+Epoch: 030, Training Time: 0.1504 secs
+Epoch: 030, Inference Time: 0.2963 secs
+[SPLIT_LOSS] epoch=30 real_mae=11.556112 synthetic_mae=11.669675
+Epoch: 030, Train Loss: 11.6196, Train RMSE: 19.3516, Train MAPE: 14.1646, Train WMAPE: 0.1081, 
+Epoch: 030, Valid Loss: 13.4835, Valid RMSE: 20.0380, Valid MAPE: 0.1790, Valid WMAPE: 0.1498
+[CHECKPOINT] best_val_mae=13.483524 epoch=30
+Iter: 000, Train Loss: 11.2286, Train RMSE: 17.3969, Train MAPE: 7.2164, Train WMAPE: 0.0917
+Epoch: 031, Training Time: 0.1518 secs
+Epoch: 031, Inference Time: 0.2945 secs
+[SPLIT_LOSS] epoch=31 real_mae=12.090220 synthetic_mae=11.881158
+Epoch: 031, Train Loss: 12.0899, Train RMSE: 19.8537, Train MAPE: 14.5679, Train WMAPE: 0.1100, 
+Epoch: 031, Valid Loss: 13.3752, Valid RMSE: 19.8878, Valid MAPE: 0.1770, Valid WMAPE: 0.1484
+[CHECKPOINT] best_val_mae=13.375248 epoch=31
+Iter: 000, Train Loss: 12.8809, Train RMSE: 20.0336, Train MAPE: 5.9148, Train WMAPE: 0.1106
+Epoch: 032, Training Time: 0.1483 secs
+Epoch: 032, Inference Time: 0.2924 secs
+[SPLIT_LOSS] epoch=32 real_mae=11.487988 synthetic_mae=12.188300
+Epoch: 032, Train Loss: 11.5697, Train RMSE: 19.7345, Train MAPE: 14.0459, Train WMAPE: 0.1105, 
+Epoch: 032, Valid Loss: 13.3049, Valid RMSE: 19.7860, Valid MAPE: 0.1763, Valid WMAPE: 0.1477
+[CHECKPOINT] best_val_mae=13.304923 epoch=32
+Iter: 000, Train Loss: 11.2527, Train RMSE: 17.8128, Train MAPE: 7.4959, Train WMAPE: 0.0952
+Epoch: 033, Training Time: 0.1487 secs
+Epoch: 033, Inference Time: 0.2934 secs
+[SPLIT_LOSS] epoch=33 real_mae=11.832978 synthetic_mae=11.518442
+Epoch: 033, Train Loss: 11.7897, Train RMSE: 19.1821, Train MAPE: 14.0824, Train WMAPE: 0.1102, 
+Epoch: 033, Valid Loss: 13.2379, Valid RMSE: 19.6888, Valid MAPE: 0.1747, Valid WMAPE: 0.1469
+[CHECKPOINT] best_val_mae=13.237851 epoch=33
+Iter: 000, Train Loss: 11.3299, Train RMSE: 19.1967, Train MAPE: 13.6539, Train WMAPE: 0.1227
+Epoch: 034, Training Time: 0.1503 secs
+Epoch: 034, Inference Time: 0.2875 secs
+[SPLIT_LOSS] epoch=34 real_mae=11.613864 synthetic_mae=11.244955
+Epoch: 034, Train Loss: 11.6000, Train RMSE: 19.1512, Train MAPE: 14.6158, Train WMAPE: 0.1088, 
+Epoch: 034, Valid Loss: 13.1596, Valid RMSE: 19.5508, Valid MAPE: 0.1742, Valid WMAPE: 0.1462
+[CHECKPOINT] best_val_mae=13.159621 epoch=34
+Iter: 000, Train Loss: 11.8005, Train RMSE: 18.3714, Train MAPE: 14.9023, Train WMAPE: 0.1080
+Epoch: 035, Training Time: 0.1474 secs
+Epoch: 035, Inference Time: 0.2866 secs
+[SPLIT_LOSS] epoch=35 real_mae=11.662209 synthetic_mae=11.818960
+Epoch: 035, Train Loss: 11.6741, Train RMSE: 19.2987, Train MAPE: 14.4259, Train WMAPE: 0.1065, 
+Epoch: 035, Valid Loss: 13.0807, Valid RMSE: 19.4358, Valid MAPE: 0.1738, Valid WMAPE: 0.1454
+[CHECKPOINT] best_val_mae=13.080738 epoch=35
+Iter: 000, Train Loss: 11.0861, Train RMSE: 19.2165, Train MAPE: 15.0937, Train WMAPE: 0.0946
+Epoch: 036, Training Time: 0.1468 secs
+Epoch: 036, Inference Time: 0.2991 secs
+[SPLIT_LOSS] epoch=36 real_mae=11.192123 synthetic_mae=11.326001
+Epoch: 036, Train Loss: 11.2282, Train RMSE: 18.6444, Train MAPE: 15.4529, Train WMAPE: 0.1059, 
+Epoch: 036, Valid Loss: 13.0142, Valid RMSE: 19.3260, Valid MAPE: 0.1732, Valid WMAPE: 0.1448
+[CHECKPOINT] best_val_mae=13.014208 epoch=36
+Iter: 000, Train Loss: 9.6345, Train RMSE: 21.1501, Train MAPE: 28.7500, Train WMAPE: 0.1240
+Epoch: 037, Training Time: 0.1489 secs
+Epoch: 037, Inference Time: 0.2973 secs
+[SPLIT_LOSS] epoch=37 real_mae=11.961409 synthetic_mae=11.503609
+Epoch: 037, Train Loss: 11.9314, Train RMSE: 19.4835, Train MAPE: 14.1189, Train WMAPE: 0.1055, 
+Epoch: 037, Valid Loss: 12.9560, Valid RMSE: 19.2356, Valid MAPE: 0.1727, Valid WMAPE: 0.1442
+[CHECKPOINT] best_val_mae=12.956013 epoch=37
+Iter: 000, Train Loss: 11.8666, Train RMSE: 17.8024, Train MAPE: 6.7771, Train WMAPE: 0.0906
+Epoch: 038, Training Time: 0.1479 secs
+Epoch: 038, Inference Time: 0.2716 secs
+[SPLIT_LOSS] epoch=38 real_mae=11.358434 synthetic_mae=11.593749
+Epoch: 038, Train Loss: 11.3696, Train RMSE: 18.8409, Train MAPE: 14.2473, Train WMAPE: 0.1051, 
+Epoch: 038, Valid Loss: 12.8927, Valid RMSE: 19.1344, Valid MAPE: 0.1718, Valid WMAPE: 0.1436
+[CHECKPOINT] best_val_mae=12.892718 epoch=38
+Iter: 000, Train Loss: 11.8834, Train RMSE: 20.6464, Train MAPE: 22.3224, Train WMAPE: 0.1061
+Epoch: 039, Training Time: 0.1509 secs
+Epoch: 039, Inference Time: 0.3052 secs
+[SPLIT_LOSS] epoch=39 real_mae=11.044945 synthetic_mae=10.783458
+Epoch: 039, Train Loss: 11.0154, Train RMSE: 18.0590, Train MAPE: 13.6386, Train WMAPE: 0.1034, 
+Epoch: 039, Valid Loss: 12.8615, Valid RMSE: 19.0653, Valid MAPE: 0.1724, Valid WMAPE: 0.1434
+[CHECKPOINT] best_val_mae=12.861541 epoch=39
+Iter: 000, Train Loss: 14.2753, Train RMSE: 25.7678, Train MAPE: 7.8145, Train WMAPE: 0.1232
+Epoch: 040, Training Time: 0.1498 secs
+Epoch: 040, Inference Time: 0.3008 secs
+[SPLIT_LOSS] epoch=40 real_mae=11.303744 synthetic_mae=11.047666
+Epoch: 040, Train Loss: 11.2692, Train RMSE: 18.5645, Train MAPE: 15.7422, Train WMAPE: 0.1055, 
+Epoch: 040, Valid Loss: 12.7727, Valid RMSE: 18.9443, Valid MAPE: 0.1689, Valid WMAPE: 0.1422
+[CHECKPOINT] best_val_mae=12.772677 epoch=40
+Iter: 000, Train Loss: 10.6921, Train RMSE: 16.1549, Train MAPE: 21.2766, Train WMAPE: 0.0786
+Epoch: 041, Training Time: 0.1494 secs
+Epoch: 041, Inference Time: 0.2980 secs
+[SPLIT_LOSS] epoch=41 real_mae=10.951809 synthetic_mae=10.624327
+Epoch: 041, Train Loss: 10.9381, Train RMSE: 17.7338, Train MAPE: 14.7746, Train WMAPE: 0.0997, 
+Epoch: 041, Valid Loss: 12.7479, Valid RMSE: 18.8856, Valid MAPE: 0.1701, Valid WMAPE: 0.1421
+[CHECKPOINT] best_val_mae=12.747890 epoch=41
+Iter: 000, Train Loss: 11.7917, Train RMSE: 19.0988, Train MAPE: 3.7667, Train WMAPE: 0.1087
+Epoch: 042, Training Time: 0.1465 secs
+Epoch: 042, Inference Time: 0.2940 secs
+[SPLIT_LOSS] epoch=42 real_mae=11.019878 synthetic_mae=11.744600
+Epoch: 042, Train Loss: 11.0802, Train RMSE: 18.6690, Train MAPE: 14.1327, Train WMAPE: 0.1066, 
+Epoch: 042, Valid Loss: 12.7167, Valid RMSE: 18.8284, Valid MAPE: 0.1707, Valid WMAPE: 0.1419
+[CHECKPOINT] best_val_mae=12.716693 epoch=42
+Iter: 000, Train Loss: 11.6444, Train RMSE: 19.5491, Train MAPE: 24.1117, Train WMAPE: 0.0942
+Epoch: 043, Training Time: 0.1462 secs
+Epoch: 043, Inference Time: 0.3073 secs
+[SPLIT_LOSS] epoch=43 real_mae=10.732036 synthetic_mae=11.483896
+Epoch: 043, Train Loss: 10.7685, Train RMSE: 18.1849, Train MAPE: 14.6660, Train WMAPE: 0.1007, 
+Epoch: 043, Valid Loss: 12.6668, Valid RMSE: 18.7497, Valid MAPE: 0.1688, Valid WMAPE: 0.1409
+[CHECKPOINT] best_val_mae=12.666791 epoch=43
+Iter: 000, Train Loss: 10.4660, Train RMSE: 17.2126, Train MAPE: 21.7328, Train WMAPE: 0.1069
+Epoch: 044, Training Time: 0.1472 secs
+Epoch: 044, Inference Time: 0.2999 secs
+[SPLIT_LOSS] epoch=44 real_mae=11.032285 synthetic_mae=11.006957
+Epoch: 044, Train Loss: 11.0268, Train RMSE: 18.1639, Train MAPE: 13.9954, Train WMAPE: 0.1035, 
+Epoch: 044, Valid Loss: 12.6260, Valid RMSE: 18.6900, Valid MAPE: 0.1674, Valid WMAPE: 0.1402
+[CHECKPOINT] best_val_mae=12.626017 epoch=44
+Iter: 000, Train Loss: 11.6594, Train RMSE: 18.1391, Train MAPE: 14.8259, Train WMAPE: 0.1016
+Epoch: 045, Training Time: 0.1519 secs
+Epoch: 045, Inference Time: 0.2925 secs
+[SPLIT_LOSS] epoch=45 real_mae=10.479585 synthetic_mae=11.421384
+Epoch: 045, Train Loss: 10.5299, Train RMSE: 17.6732, Train MAPE: 14.8948, Train WMAPE: 0.1019, 
+Epoch: 045, Valid Loss: 12.6214, Valid RMSE: 18.6751, Valid MAPE: 0.1681, Valid WMAPE: 0.1403
+[CHECKPOINT] best_val_mae=12.621433 epoch=45
+Iter: 000, Train Loss: 12.8116, Train RMSE: 18.2718, Train MAPE: 21.1808, Train WMAPE: 0.0926
+Epoch: 046, Training Time: 0.1501 secs
+Epoch: 046, Inference Time: 0.3021 secs
+[SPLIT_LOSS] epoch=46 real_mae=11.115905 synthetic_mae=10.425789
+Epoch: 046, Train Loss: 11.0521, Train RMSE: 17.7697, Train MAPE: 13.8596, Train WMAPE: 0.0964, 
+Epoch: 046, Valid Loss: 12.5982, Valid RMSE: 18.6205, Valid MAPE: 0.1689, Valid WMAPE: 0.1404
+[CHECKPOINT] best_val_mae=12.598191 epoch=46
+Iter: 000, Train Loss: 12.6143, Train RMSE: 19.5984, Train MAPE: 18.6956, Train WMAPE: 0.0903
+Epoch: 047, Training Time: 0.1456 secs
+Epoch: 047, Inference Time: 0.2957 secs
+[SPLIT_LOSS] epoch=47 real_mae=10.720603 synthetic_mae=10.973836
+Epoch: 047, Train Loss: 10.7702, Train RMSE: 17.8081, Train MAPE: 14.8214, Train WMAPE: 0.0970, 
+Epoch: 047, Valid Loss: 12.5557, Valid RMSE: 18.5765, Valid MAPE: 0.1667, Valid WMAPE: 0.1397
+[CHECKPOINT] best_val_mae=12.555740 epoch=47
+Iter: 000, Train Loss: 11.0784, Train RMSE: 18.1587, Train MAPE: 22.3761, Train WMAPE: 0.0926
+Epoch: 048, Training Time: 0.1460 secs
+Epoch: 048, Inference Time: 0.3044 secs
+[SPLIT_LOSS] epoch=48 real_mae=10.805401 synthetic_mae=10.565847
+Epoch: 048, Train Loss: 10.7492, Train RMSE: 17.5195, Train MAPE: 14.7013, Train WMAPE: 0.0973, 
+Epoch: 048, Valid Loss: 12.5379, Valid RMSE: 18.5314, Valid MAPE: 0.1672, Valid WMAPE: 0.1395
+[CHECKPOINT] best_val_mae=12.537934 epoch=48
+Iter: 000, Train Loss: 9.0227, Train RMSE: 13.6185, Train MAPE: 12.1281, Train WMAPE: 0.0943
+Epoch: 049, Training Time: 0.1490 secs
+Epoch: 049, Inference Time: 0.2707 secs
+[SPLIT_LOSS] epoch=49 real_mae=10.407463 synthetic_mae=11.203160
+Epoch: 049, Train Loss: 10.4503, Train RMSE: 17.5490, Train MAPE: 14.4634, Train WMAPE: 0.0994, 
+Epoch: 049, Valid Loss: 12.4963, Valid RMSE: 18.4746, Valid MAPE: 0.1667, Valid WMAPE: 0.1390
+[CHECKPOINT] best_val_mae=12.496288 epoch=49
+Iter: 000, Train Loss: 10.9919, Train RMSE: 19.5708, Train MAPE: 7.4524, Train WMAPE: 0.1024
+Epoch: 050, Training Time: 0.1489 secs
+Epoch: 050, Inference Time: 0.2897 secs
+[SPLIT_LOSS] epoch=50 real_mae=10.361971 synthetic_mae=10.928271
+Epoch: 050, Train Loss: 10.4116, Train RMSE: 17.5656, Train MAPE: 13.0345, Train WMAPE: 0.0948, 
+Epoch: 050, Valid Loss: 12.4849, Valid RMSE: 18.4355, Valid MAPE: 0.1681, Valid WMAPE: 0.1393
+[CHECKPOINT] best_val_mae=12.484853 epoch=50
+Iter: 000, Train Loss: 10.8092, Train RMSE: 16.7636, Train MAPE: 7.0750, Train WMAPE: 0.0893
+Epoch: 051, Training Time: 0.1496 secs
+Epoch: 051, Inference Time: 0.2945 secs
+[SPLIT_LOSS] epoch=51 real_mae=10.137590 synthetic_mae=10.717510
+Epoch: 051, Train Loss: 10.1966, Train RMSE: 17.0204, Train MAPE: 13.9935, Train WMAPE: 0.0949, 
+Epoch: 051, Valid Loss: 12.4561, Valid RMSE: 18.4098, Valid MAPE: 0.1666, Valid WMAPE: 0.1386
+[CHECKPOINT] best_val_mae=12.456149 epoch=51
+Iter: 000, Train Loss: 11.2489, Train RMSE: 18.8345, Train MAPE: 17.9538, Train WMAPE: 0.0927
+Epoch: 052, Training Time: 0.1484 secs
+Epoch: 052, Inference Time: 0.2941 secs
+[SPLIT_LOSS] epoch=52 real_mae=10.295184 synthetic_mae=11.024355
+Epoch: 052, Train Loss: 10.3519, Train RMSE: 17.4315, Train MAPE: 14.0358, Train WMAPE: 0.0980, 
+Epoch: 052, Valid Loss: 12.4391, Valid RMSE: 18.3666, Valid MAPE: 0.1672, Valid WMAPE: 0.1385
+[CHECKPOINT] best_val_mae=12.439134 epoch=52
+Iter: 000, Train Loss: 12.2151, Train RMSE: 17.4289, Train MAPE: 17.0482, Train WMAPE: 0.0915
+Epoch: 053, Training Time: 0.1467 secs
+Epoch: 053, Inference Time: 0.2937 secs
+[SPLIT_LOSS] epoch=53 real_mae=10.162509 synthetic_mae=10.150655
+Epoch: 053, Train Loss: 10.1650, Train RMSE: 16.8803, Train MAPE: 12.8212, Train WMAPE: 0.0953, 
+Epoch: 053, Valid Loss: 12.4246, Valid RMSE: 18.3506, Valid MAPE: 0.1655, Valid WMAPE: 0.1380
+[CHECKPOINT] best_val_mae=12.424646 epoch=53
+Iter: 000, Train Loss: 11.1313, Train RMSE: 18.2439, Train MAPE: 21.1860, Train WMAPE: 0.0872
+Epoch: 054, Training Time: 0.1495 secs
+Epoch: 054, Inference Time: 0.3010 secs
+[SPLIT_LOSS] epoch=54 real_mae=10.368594 synthetic_mae=11.093189
+Epoch: 054, Train Loss: 10.4222, Train RMSE: 17.5284, Train MAPE: 13.3426, Train WMAPE: 0.0948, 
+Epoch: 054, Valid Loss: 12.4015, Valid RMSE: 18.3068, Valid MAPE: 0.1657, Valid WMAPE: 0.1378
+[CHECKPOINT] best_val_mae=12.401547 epoch=54
+Iter: 000, Train Loss: 10.0691, Train RMSE: 19.1331, Train MAPE: 19.1548, Train WMAPE: 0.1074
+Epoch: 055, Training Time: 0.1487 secs
+Epoch: 055, Inference Time: 0.2969 secs
+[SPLIT_LOSS] epoch=55 real_mae=10.310579 synthetic_mae=10.607482
+Epoch: 055, Train Loss: 10.3232, Train RMSE: 17.1570, Train MAPE: 13.3040, Train WMAPE: 0.0943, 
+Epoch: 055, Valid Loss: 12.3978, Valid RMSE: 18.3119, Valid MAPE: 0.1651, Valid WMAPE: 0.1377
+[CHECKPOINT] best_val_mae=12.397840 epoch=55
+Iter: 000, Train Loss: 10.3757, Train RMSE: 17.4382, Train MAPE: 8.2180, Train WMAPE: 0.0899
+Epoch: 056, Training Time: 0.1479 secs
+Epoch: 056, Inference Time: 0.2903 secs
+[SPLIT_LOSS] epoch=56 real_mae=10.523432 synthetic_mae=10.761181
+Epoch: 056, Train Loss: 10.5512, Train RMSE: 17.7301, Train MAPE: 12.7635, Train WMAPE: 0.0944, 
+Epoch: 056, Valid Loss: 12.3861, Valid RMSE: 18.2712, Valid MAPE: 0.1649, Valid WMAPE: 0.1376
+[CHECKPOINT] best_val_mae=12.386118 epoch=56
+Iter: 000, Train Loss: 10.0665, Train RMSE: 18.4990, Train MAPE: 22.0388, Train WMAPE: 0.0903
+Epoch: 057, Training Time: 0.1502 secs
+Epoch: 057, Inference Time: 0.3043 secs
+[SPLIT_LOSS] epoch=57 real_mae=10.292768 synthetic_mae=9.991716
+Epoch: 057, Train Loss: 10.2930, Train RMSE: 16.9229, Train MAPE: 13.8562, Train WMAPE: 0.0908, 
+Epoch: 057, Valid Loss: 12.3781, Valid RMSE: 18.2595, Valid MAPE: 0.1647, Valid WMAPE: 0.1374
+[CHECKPOINT] best_val_mae=12.378077 epoch=57
+Iter: 000, Train Loss: 10.4456, Train RMSE: 16.4706, Train MAPE: 16.2133, Train WMAPE: 0.0820
+Epoch: 058, Training Time: 0.1481 secs
+Epoch: 058, Inference Time: 0.2999 secs
+[SPLIT_LOSS] epoch=58 real_mae=10.412662 synthetic_mae=11.035265
+Epoch: 058, Train Loss: 10.4439, Train RMSE: 17.4228, Train MAPE: 13.5459, Train WMAPE: 0.0932, 
+Epoch: 058, Valid Loss: 12.3722, Valid RMSE: 18.2489, Valid MAPE: 0.1651, Valid WMAPE: 0.1374
+[CHECKPOINT] best_val_mae=12.372183 epoch=58
+Iter: 000, Train Loss: 8.0392, Train RMSE: 13.0206, Train MAPE: 10.8146, Train WMAPE: 0.0890
+Epoch: 059, Training Time: 0.1475 secs
+Epoch: 059, Inference Time: 0.2879 secs
+[SPLIT_LOSS] epoch=59 real_mae=9.759336 synthetic_mae=10.375100
+Epoch: 059, Train Loss: 9.8336, Train RMSE: 16.5854, Train MAPE: 13.0237, Train WMAPE: 0.0948, 
+Epoch: 059, Valid Loss: 12.3502, Valid RMSE: 18.2364, Valid MAPE: 0.1645, Valid WMAPE: 0.1369
+[CHECKPOINT] best_val_mae=12.350200 epoch=59
+Iter: 000, Train Loss: 10.7026, Train RMSE: 18.4935, Train MAPE: 26.8169, Train WMAPE: 0.1024
+Epoch: 060, Training Time: 0.1465 secs
+Epoch: 060, Inference Time: 0.3077 secs
+[SPLIT_LOSS] epoch=60 real_mae=9.978597 synthetic_mae=11.158349
+Epoch: 060, Train Loss: 10.0543, Train RMSE: 16.9582, Train MAPE: 14.0261, Train WMAPE: 0.0968, 
+Epoch: 060, Valid Loss: 12.3104, Valid RMSE: 18.1676, Valid MAPE: 0.1639, Valid WMAPE: 0.1365
+[CHECKPOINT] best_val_mae=12.310410 epoch=60
+Iter: 000, Train Loss: 10.1424, Train RMSE: 17.3212, Train MAPE: 28.1323, Train WMAPE: 0.0933
+Epoch: 061, Training Time: 0.1492 secs
+Epoch: 061, Inference Time: 0.2759 secs
+[SPLIT_LOSS] epoch=61 real_mae=10.108711 synthetic_mae=10.550877
+Epoch: 061, Train Loss: 10.1570, Train RMSE: 17.1683, Train MAPE: 13.6696, Train WMAPE: 0.0939, 
+Epoch: 061, Valid Loss: 12.3213, Valid RMSE: 18.1786, Valid MAPE: 0.1635, Valid WMAPE: 0.1364
+Iter: 000, Train Loss: 9.1068, Train RMSE: 14.5211, Train MAPE: 10.8168, Train WMAPE: 0.0814
+Epoch: 062, Training Time: 0.1479 secs
+Epoch: 062, Inference Time: 0.2970 secs
+[SPLIT_LOSS] epoch=62 real_mae=10.165733 synthetic_mae=9.640677
+Epoch: 062, Train Loss: 10.1430, Train RMSE: 16.6016, Train MAPE: 12.3327, Train WMAPE: 0.0903, 
+Epoch: 062, Valid Loss: 12.3099, Valid RMSE: 18.1490, Valid MAPE: 0.1642, Valid WMAPE: 0.1364
+[CHECKPOINT] best_val_mae=12.309866 epoch=62
+Iter: 000, Train Loss: 10.3115, Train RMSE: 16.8688, Train MAPE: 11.8336, Train WMAPE: 0.0920
+Epoch: 063, Training Time: 0.1489 secs
+Epoch: 063, Inference Time: 0.2893 secs
+[SPLIT_LOSS] epoch=63 real_mae=9.933435 synthetic_mae=10.710058
+Epoch: 063, Train Loss: 9.9978, Train RMSE: 16.8855, Train MAPE: 14.1632, Train WMAPE: 0.0966, 
+Epoch: 063, Valid Loss: 12.3069, Valid RMSE: 18.1518, Valid MAPE: 0.1634, Valid WMAPE: 0.1363
+[CHECKPOINT] best_val_mae=12.306946 epoch=63
+Iter: 000, Train Loss: 10.3979, Train RMSE: 15.8152, Train MAPE: 11.6962, Train WMAPE: 0.0732
+Epoch: 064, Training Time: 0.1467 secs
+Epoch: 064, Inference Time: 0.3041 secs
+[SPLIT_LOSS] epoch=64 real_mae=10.260732 synthetic_mae=10.666336
+Epoch: 064, Train Loss: 10.3080, Train RMSE: 17.2974, Train MAPE: 12.9674, Train WMAPE: 0.0935, 
+Epoch: 064, Valid Loss: 12.2847, Valid RMSE: 18.1041, Valid MAPE: 0.1639, Valid WMAPE: 0.1361
+[CHECKPOINT] best_val_mae=12.284738 epoch=64
+Iter: 000, Train Loss: 9.4110, Train RMSE: 15.3342, Train MAPE: 2.4943, Train WMAPE: 0.0829
+Epoch: 065, Training Time: 0.1479 secs
+Epoch: 065, Inference Time: 0.2884 secs
+[SPLIT_LOSS] epoch=65 real_mae=9.816692 synthetic_mae=10.413847
+Epoch: 065, Train Loss: 9.8442, Train RMSE: 16.5640, Train MAPE: 12.0461, Train WMAPE: 0.0916, 
+Epoch: 065, Valid Loss: 12.3067, Valid RMSE: 18.1295, Valid MAPE: 0.1631, Valid WMAPE: 0.1361
+Iter: 000, Train Loss: 10.0596, Train RMSE: 17.0896, Train MAPE: 7.2912, Train WMAPE: 0.0979
+Epoch: 066, Training Time: 0.1447 secs
+Epoch: 066, Inference Time: 0.3102 secs
+[SPLIT_LOSS] epoch=66 real_mae=9.884418 synthetic_mae=11.071252
+Epoch: 066, Train Loss: 9.9513, Train RMSE: 16.9548, Train MAPE: 12.8626, Train WMAPE: 0.0941, 
+Epoch: 066, Valid Loss: 12.2982, Valid RMSE: 18.1201, Valid MAPE: 0.1632, Valid WMAPE: 0.1360
+Iter: 000, Train Loss: 10.3599, Train RMSE: 16.5727, Train MAPE: 25.9772, Train WMAPE: 0.0942
+Epoch: 067, Training Time: 0.1479 secs
+Epoch: 067, Inference Time: 0.2956 secs
+[SPLIT_LOSS] epoch=67 real_mae=9.840236 synthetic_mae=10.212259
+Epoch: 067, Train Loss: 9.8898, Train RMSE: 16.6739, Train MAPE: 11.9094, Train WMAPE: 0.0929, 
+Epoch: 067, Valid Loss: 12.3054, Valid RMSE: 18.1430, Valid MAPE: 0.1620, Valid WMAPE: 0.1358
+Iter: 000, Train Loss: 8.5336, Train RMSE: 16.1155, Train MAPE: 22.4252, Train WMAPE: 0.0968
+Epoch: 068, Training Time: 0.1475 secs
+Epoch: 068, Inference Time: 0.2925 secs
+[SPLIT_LOSS] epoch=68 real_mae=9.645196 synthetic_mae=9.977237
+Epoch: 068, Train Loss: 9.6681, Train RMSE: 16.1685, Train MAPE: 12.1052, Train WMAPE: 0.0933, 
+Epoch: 068, Valid Loss: 12.2670, Valid RMSE: 18.0676, Valid MAPE: 0.1635, Valid WMAPE: 0.1356
+[CHECKPOINT] best_val_mae=12.266986 epoch=68
+Iter: 000, Train Loss: 9.9008, Train RMSE: 17.1831, Train MAPE: 18.5957, Train WMAPE: 0.0952
+Epoch: 069, Training Time: 0.1465 secs
+Epoch: 069, Inference Time: 0.2889 secs
+[SPLIT_LOSS] epoch=69 real_mae=10.139990 synthetic_mae=10.988998
+Epoch: 069, Train Loss: 10.1570, Train RMSE: 17.0946, Train MAPE: 13.6286, Train WMAPE: 0.0928, 
+Epoch: 069, Valid Loss: 12.2550, Valid RMSE: 18.0707, Valid MAPE: 0.1620, Valid WMAPE: 0.1353
+[CHECKPOINT] best_val_mae=12.255043 epoch=69
+Iter: 000, Train Loss: 9.1636, Train RMSE: 15.0404, Train MAPE: 3.5689, Train WMAPE: 0.0897
+Epoch: 070, Training Time: 0.1460 secs
+Epoch: 070, Inference Time: 0.2906 secs
+[SPLIT_LOSS] epoch=70 real_mae=9.918478 synthetic_mae=10.130613
+Epoch: 070, Train Loss: 9.9482, Train RMSE: 16.5584, Train MAPE: 12.6896, Train WMAPE: 0.0925, 
+Epoch: 070, Valid Loss: 12.2702, Valid RMSE: 18.0796, Valid MAPE: 0.1627, Valid WMAPE: 0.1355
+Iter: 000, Train Loss: 9.8595, Train RMSE: 16.7271, Train MAPE: 11.0499, Train WMAPE: 0.1047
+Epoch: 071, Training Time: 0.1455 secs
+Epoch: 071, Inference Time: 0.2923 secs
+[SPLIT_LOSS] epoch=71 real_mae=10.045010 synthetic_mae=10.804096
+Epoch: 071, Train Loss: 10.1186, Train RMSE: 17.2706, Train MAPE: 12.8446, Train WMAPE: 0.0930, 
+Epoch: 071, Valid Loss: 12.2262, Valid RMSE: 18.0093, Valid MAPE: 0.1630, Valid WMAPE: 0.1353
+[CHECKPOINT] best_val_mae=12.226217 epoch=71
+Iter: 000, Train Loss: 7.8125, Train RMSE: 15.9258, Train MAPE: 14.8211, Train WMAPE: 0.1204
+Epoch: 072, Training Time: 0.1495 secs
+Epoch: 072, Inference Time: 0.3000 secs
+[SPLIT_LOSS] epoch=72 real_mae=9.644990 synthetic_mae=9.993889
+Epoch: 072, Train Loss: 9.6431, Train RMSE: 16.0460, Train MAPE: 13.8479, Train WMAPE: 0.0892, 
+Epoch: 072, Valid Loss: 12.2099, Valid RMSE: 17.9884, Valid MAPE: 0.1624, Valid WMAPE: 0.1350
+[CHECKPOINT] best_val_mae=12.209876 epoch=72
+Iter: 000, Train Loss: 9.0882, Train RMSE: 15.4152, Train MAPE: 7.4853, Train WMAPE: 0.0968
+Epoch: 073, Training Time: 0.1458 secs
+Epoch: 073, Inference Time: 0.2929 secs
+[SPLIT_LOSS] epoch=73 real_mae=9.692444 synthetic_mae=10.284349
+Epoch: 073, Train Loss: 9.7658, Train RMSE: 16.6453, Train MAPE: 12.4087, Train WMAPE: 0.0913, 
+Epoch: 073, Valid Loss: 12.1861, Valid RMSE: 17.9621, Valid MAPE: 0.1621, Valid WMAPE: 0.1347
+[CHECKPOINT] best_val_mae=12.186133 epoch=73
+Iter: 000, Train Loss: 7.0549, Train RMSE: 12.7486, Train MAPE: 7.3445, Train WMAPE: 0.0993
+Epoch: 074, Training Time: 0.1486 secs
+Epoch: 074, Inference Time: 0.3106 secs
+[SPLIT_LOSS] epoch=74 real_mae=9.505299 synthetic_mae=9.890360
+Epoch: 074, Train Loss: 9.5229, Train RMSE: 15.9725, Train MAPE: 11.9138, Train WMAPE: 0.0901, 
+Epoch: 074, Valid Loss: 12.1713, Valid RMSE: 17.9263, Valid MAPE: 0.1618, Valid WMAPE: 0.1345
+[CHECKPOINT] best_val_mae=12.171256 epoch=74
+Iter: 000, Train Loss: 8.8048, Train RMSE: 15.0070, Train MAPE: 7.7089, Train WMAPE: 0.1047
+Epoch: 075, Training Time: 0.1491 secs
+Epoch: 075, Inference Time: 0.2978 secs
+[SPLIT_LOSS] epoch=75 real_mae=9.839350 synthetic_mae=10.008316
+Epoch: 075, Train Loss: 9.8481, Train RMSE: 16.4742, Train MAPE: 11.9793, Train WMAPE: 0.0884, 
+Epoch: 075, Valid Loss: 12.1799, Valid RMSE: 17.9484, Valid MAPE: 0.1613, Valid WMAPE: 0.1343
+Iter: 000, Train Loss: 12.1386, Train RMSE: 19.8186, Train MAPE: 10.5037, Train WMAPE: 0.1015
+Epoch: 076, Training Time: 0.1498 secs
+Epoch: 076, Inference Time: 0.2976 secs
+[SPLIT_LOSS] epoch=76 real_mae=9.695132 synthetic_mae=10.732207
+Epoch: 076, Train Loss: 9.7855, Train RMSE: 16.8031, Train MAPE: 13.1947, Train WMAPE: 0.0931, 
+Epoch: 076, Valid Loss: 12.1802, Valid RMSE: 17.9553, Valid MAPE: 0.1613, Valid WMAPE: 0.1343
+Iter: 000, Train Loss: 10.2656, Train RMSE: 16.5571, Train MAPE: 24.9354, Train WMAPE: 0.0874
+Epoch: 077, Training Time: 0.1522 secs
+Epoch: 077, Inference Time: 0.2763 secs
+[SPLIT_LOSS] epoch=77 real_mae=9.312692 synthetic_mae=10.261341
+Epoch: 077, Train Loss: 9.3920, Train RMSE: 16.1068, Train MAPE: 11.9991, Train WMAPE: 0.0915, 
+Epoch: 077, Valid Loss: 12.1800, Valid RMSE: 17.9464, Valid MAPE: 0.1620, Valid WMAPE: 0.1344
+Iter: 000, Train Loss: 9.7402, Train RMSE: 16.0817, Train MAPE: 6.4309, Train WMAPE: 0.0876
+Epoch: 078, Training Time: 0.1490 secs
+Epoch: 078, Inference Time: 0.3001 secs
+[SPLIT_LOSS] epoch=78 real_mae=9.734851 synthetic_mae=9.920928
+Epoch: 078, Train Loss: 9.7302, Train RMSE: 16.1491, Train MAPE: 12.8780, Train WMAPE: 0.0891, 
+Epoch: 078, Valid Loss: 12.1637, Valid RMSE: 17.9309, Valid MAPE: 0.1608, Valid WMAPE: 0.1341
+[CHECKPOINT] best_val_mae=12.163711 epoch=78
+Iter: 000, Train Loss: 10.3589, Train RMSE: 16.8944, Train MAPE: 17.2033, Train WMAPE: 0.0938
+Epoch: 079, Training Time: 0.1481 secs
+Epoch: 079, Inference Time: 0.2944 secs
+[SPLIT_LOSS] epoch=79 real_mae=9.827938 synthetic_mae=9.810636
+Epoch: 079, Train Loss: 9.8460, Train RMSE: 16.4465, Train MAPE: 13.0031, Train WMAPE: 0.0916, 
+Epoch: 079, Valid Loss: 12.1437, Valid RMSE: 17.8901, Valid MAPE: 0.1610, Valid WMAPE: 0.1338
+[CHECKPOINT] best_val_mae=12.143663 epoch=79
+Iter: 000, Train Loss: 8.6254, Train RMSE: 14.2365, Train MAPE: 8.6462, Train WMAPE: 0.0778
+Epoch: 080, Training Time: 0.1469 secs
+Epoch: 080, Inference Time: 0.3068 secs
+[SPLIT_LOSS] epoch=80 real_mae=9.771416 synthetic_mae=9.312762
+Epoch: 080, Train Loss: 9.7648, Train RMSE: 16.2051, Train MAPE: 11.4721, Train WMAPE: 0.0874, 
+Epoch: 080, Valid Loss: 12.1703, Valid RMSE: 17.9369, Valid MAPE: 0.1607, Valid WMAPE: 0.1339
+Iter: 000, Train Loss: 9.8276, Train RMSE: 18.4071, Train MAPE: 6.8334, Train WMAPE: 0.0923
+Epoch: 081, Training Time: 0.1460 secs
+Epoch: 081, Inference Time: 0.2771 secs
+[SPLIT_LOSS] epoch=81 real_mae=9.455261 synthetic_mae=10.597798
+Epoch: 081, Train Loss: 9.5398, Train RMSE: 16.4898, Train MAPE: 11.7231, Train WMAPE: 0.0933, 
+Epoch: 081, Valid Loss: 12.1728, Valid RMSE: 17.9471, Valid MAPE: 0.1604, Valid WMAPE: 0.1339
+Iter: 000, Train Loss: 8.7135, Train RMSE: 15.5179, Train MAPE: 10.7758, Train WMAPE: 0.0876
+Epoch: 082, Training Time: 0.1454 secs
+Epoch: 082, Inference Time: 0.3027 secs
+[SPLIT_LOSS] epoch=82 real_mae=9.457428 synthetic_mae=10.097050
+Epoch: 082, Train Loss: 9.5176, Train RMSE: 16.1621, Train MAPE: 13.2276, Train WMAPE: 0.0918, 
+Epoch: 082, Valid Loss: 12.1580, Valid RMSE: 17.9160, Valid MAPE: 0.1609, Valid WMAPE: 0.1339
+Iter: 000, Train Loss: 10.3230, Train RMSE: 16.7060, Train MAPE: 12.2162, Train WMAPE: 0.0862
+Epoch: 083, Training Time: 0.1486 secs
+Epoch: 083, Inference Time: 0.2860 secs
+[SPLIT_LOSS] epoch=83 real_mae=9.616047 synthetic_mae=10.212893
+Epoch: 083, Train Loss: 9.6779, Train RMSE: 16.1295, Train MAPE: 13.6948, Train WMAPE: 0.0892, 
+Epoch: 083, Valid Loss: 12.1544, Valid RMSE: 17.9022, Valid MAPE: 0.1609, Valid WMAPE: 0.1338
+Iter: 000, Train Loss: 11.5397, Train RMSE: 19.5676, Train MAPE: 20.3278, Train WMAPE: 0.0959
+Epoch: 084, Training Time: 0.1469 secs
+Epoch: 084, Inference Time: 0.2774 secs
+[SPLIT_LOSS] epoch=84 real_mae=9.086642 synthetic_mae=10.397682
+Epoch: 084, Train Loss: 9.2084, Train RMSE: 15.9332, Train MAPE: 14.4387, Train WMAPE: 0.0918, 
+Epoch: 084, Valid Loss: 12.1525, Valid RMSE: 17.9110, Valid MAPE: 0.1604, Valid WMAPE: 0.1336
+Iter: 000, Train Loss: 9.9394, Train RMSE: 15.5395, Train MAPE: 14.2927, Train WMAPE: 0.0966
+Epoch: 085, Training Time: 0.1518 secs
+Epoch: 085, Inference Time: 0.2993 secs
+[SPLIT_LOSS] epoch=85 real_mae=9.593994 synthetic_mae=10.525394
+Epoch: 085, Train Loss: 9.6678, Train RMSE: 16.5834, Train MAPE: 13.1182, Train WMAPE: 0.0919, 
+Epoch: 085, Valid Loss: 12.1407, Valid RMSE: 17.8805, Valid MAPE: 0.1607, Valid WMAPE: 0.1335
+[CHECKPOINT] best_val_mae=12.140679 epoch=85
+Iter: 000, Train Loss: 7.7103, Train RMSE: 14.1731, Train MAPE: 35.6630, Train WMAPE: 0.0944
+Epoch: 086, Training Time: 0.1469 secs
+Epoch: 086, Inference Time: 0.2797 secs
+[SPLIT_LOSS] epoch=86 real_mae=9.691388 synthetic_mae=10.306843
+Epoch: 086, Train Loss: 9.7411, Train RMSE: 16.4260, Train MAPE: 13.3075, Train WMAPE: 0.0915, 
+Epoch: 086, Valid Loss: 12.0974, Valid RMSE: 17.8193, Valid MAPE: 0.1598, Valid WMAPE: 0.1330
+[CHECKPOINT] best_val_mae=12.097438 epoch=86
+Iter: 000, Train Loss: 8.5544, Train RMSE: 14.3970, Train MAPE: 18.9121, Train WMAPE: 0.0983
+Epoch: 087, Training Time: 0.1470 secs
+Epoch: 087, Inference Time: 0.2826 secs
+[SPLIT_LOSS] epoch=87 real_mae=9.761072 synthetic_mae=10.727592
+Epoch: 087, Train Loss: 9.8041, Train RMSE: 16.5702, Train MAPE: 12.8481, Train WMAPE: 0.0893, 
+Epoch: 087, Valid Loss: 12.0984, Valid RMSE: 17.8158, Valid MAPE: 0.1599, Valid WMAPE: 0.1330
+Iter: 000, Train Loss: 10.4905, Train RMSE: 17.0209, Train MAPE: 7.3330, Train WMAPE: 0.0833
+Epoch: 088, Training Time: 0.1455 secs
+Epoch: 088, Inference Time: 0.2806 secs
+[SPLIT_LOSS] epoch=88 real_mae=9.299076 synthetic_mae=9.520478
+Epoch: 088, Train Loss: 9.3376, Train RMSE: 15.7576, Train MAPE: 12.2970, Train WMAPE: 0.0866, 
+Epoch: 088, Valid Loss: 12.1361, Valid RMSE: 17.8616, Valid MAPE: 0.1596, Valid WMAPE: 0.1332
+Iter: 000, Train Loss: 8.6626, Train RMSE: 13.9797, Train MAPE: 6.5548, Train WMAPE: 0.0923
+Epoch: 089, Training Time: 0.1486 secs
+Epoch: 089, Inference Time: 0.2948 secs
+[SPLIT_LOSS] epoch=89 real_mae=9.498308 synthetic_mae=10.078900
+Epoch: 089, Train Loss: 9.5562, Train RMSE: 16.1291, Train MAPE: 12.3643, Train WMAPE: 0.0891, 
+Epoch: 089, Valid Loss: 12.1213, Valid RMSE: 17.8230, Valid MAPE: 0.1611, Valid WMAPE: 0.1334
+Iter: 000, Train Loss: 7.8440, Train RMSE: 15.1403, Train MAPE: 14.9212, Train WMAPE: 0.0901
+Epoch: 090, Training Time: 0.1469 secs
+Epoch: 090, Inference Time: 0.3059 secs
+[SPLIT_LOSS] epoch=90 real_mae=9.336531 synthetic_mae=9.383098
+Epoch: 090, Train Loss: 9.3502, Train RMSE: 15.5344, Train MAPE: 13.2197, Train WMAPE: 0.0866, 
+Epoch: 090, Valid Loss: 12.1547, Valid RMSE: 17.8904, Valid MAPE: 0.1603, Valid WMAPE: 0.1334
+Iter: 000, Train Loss: 9.8735, Train RMSE: 17.9066, Train MAPE: 15.7671, Train WMAPE: 0.0901
+Epoch: 091, Training Time: 0.1459 secs
+Epoch: 091, Inference Time: 0.2973 secs
+[SPLIT_LOSS] epoch=91 real_mae=9.475130 synthetic_mae=10.253142
+Epoch: 091, Train Loss: 9.5496, Train RMSE: 16.2663, Train MAPE: 11.1638, Train WMAPE: 0.0878, 
+Epoch: 091, Valid Loss: 12.1171, Valid RMSE: 17.8311, Valid MAPE: 0.1602, Valid WMAPE: 0.1330
+Iter: 000, Train Loss: 10.8355, Train RMSE: 19.0126, Train MAPE: 22.4328, Train WMAPE: 0.0990
+Epoch: 092, Training Time: 0.1497 secs
+Epoch: 092, Inference Time: 0.2987 secs
+[SPLIT_LOSS] epoch=92 real_mae=9.788221 synthetic_mae=10.272688
+Epoch: 092, Train Loss: 9.8349, Train RMSE: 16.4278, Train MAPE: 13.2417, Train WMAPE: 0.0869, 
+Epoch: 092, Valid Loss: 12.1174, Valid RMSE: 17.8302, Valid MAPE: 0.1605, Valid WMAPE: 0.1329
+Iter: 000, Train Loss: 9.6124, Train RMSE: 17.8118, Train MAPE: 28.6671, Train WMAPE: 0.1150
+Epoch: 093, Training Time: 0.1495 secs
+Epoch: 093, Inference Time: 0.2930 secs
+[SPLIT_LOSS] epoch=93 real_mae=9.533579 synthetic_mae=9.805378
+Epoch: 093, Train Loss: 9.5762, Train RMSE: 16.2742, Train MAPE: 12.1431, Train WMAPE: 0.0925, 
+Epoch: 093, Valid Loss: 12.1206, Valid RMSE: 17.8396, Valid MAPE: 0.1601, Valid WMAPE: 0.1329
+Iter: 000, Train Loss: 10.3807, Train RMSE: 15.1353, Train MAPE: 13.8629, Train WMAPE: 0.0795
+Epoch: 094, Training Time: 0.1484 secs
+Epoch: 094, Inference Time: 0.2728 secs
+[SPLIT_LOSS] epoch=94 real_mae=9.454637 synthetic_mae=10.472014
+Epoch: 094, Train Loss: 9.5141, Train RMSE: 16.3574, Train MAPE: 11.3788, Train WMAPE: 0.0883, 
+Epoch: 094, Valid Loss: 12.1663, Valid RMSE: 17.9068, Valid MAPE: 0.1598, Valid WMAPE: 0.1332
+Iter: 000, Train Loss: 9.1478, Train RMSE: 15.2382, Train MAPE: 13.2517, Train WMAPE: 0.0768
+Epoch: 095, Training Time: 0.1484 secs
+Epoch: 095, Inference Time: 0.2715 secs
+[SPLIT_LOSS] epoch=95 real_mae=9.494246 synthetic_mae=10.119118
+Epoch: 095, Train Loss: 9.5727, Train RMSE: 16.1326, Train MAPE: 11.5654, Train WMAPE: 0.0857, 
+Epoch: 095, Valid Loss: 12.1248, Valid RMSE: 17.8384, Valid MAPE: 0.1598, Valid WMAPE: 0.1329
+Iter: 000, Train Loss: 9.2700, Train RMSE: 15.2599, Train MAPE: 12.0599, Train WMAPE: 0.0900
+Epoch: 096, Training Time: 0.1510 secs
+Epoch: 096, Inference Time: 0.2898 secs
+[SPLIT_LOSS] epoch=96 real_mae=9.129606 synthetic_mae=9.774650
+Epoch: 096, Train Loss: 9.1731, Train RMSE: 15.5668, Train MAPE: 11.2073, Train WMAPE: 0.0854, 
+Epoch: 096, Valid Loss: 12.0776, Valid RMSE: 17.7684, Valid MAPE: 0.1600, Valid WMAPE: 0.1325
+[CHECKPOINT] best_val_mae=12.077630 epoch=96
+Iter: 000, Train Loss: 8.7946, Train RMSE: 13.5124, Train MAPE: 4.6277, Train WMAPE: 0.0769
+Epoch: 097, Training Time: 0.1475 secs
+Epoch: 097, Inference Time: 0.3029 secs
+[SPLIT_LOSS] epoch=97 real_mae=9.296395 synthetic_mae=9.546828
+Epoch: 097, Train Loss: 9.3436, Train RMSE: 15.8413, Train MAPE: 11.4091, Train WMAPE: 0.0862, 
+Epoch: 097, Valid Loss: 12.0943, Valid RMSE: 17.8043, Valid MAPE: 0.1589, Valid WMAPE: 0.1324
+Iter: 000, Train Loss: 7.8177, Train RMSE: 13.4812, Train MAPE: 3.9713, Train WMAPE: 0.0891
+Epoch: 098, Training Time: 0.1535 secs
+Epoch: 098, Inference Time: 0.3012 secs
+[SPLIT_LOSS] epoch=98 real_mae=8.926664 synthetic_mae=9.431010
+Epoch: 098, Train Loss: 8.9905, Train RMSE: 15.4739, Train MAPE: 10.3456, Train WMAPE: 0.0874, 
+Epoch: 098, Valid Loss: 12.0981, Valid RMSE: 17.7920, Valid MAPE: 0.1598, Valid WMAPE: 0.1326
+Iter: 000, Train Loss: 7.7837, Train RMSE: 14.4018, Train MAPE: 3.4264, Train WMAPE: 0.0938
+Epoch: 099, Training Time: 0.1479 secs
+Epoch: 099, Inference Time: 0.2850 secs
+[SPLIT_LOSS] epoch=99 real_mae=9.369328 synthetic_mae=10.121270
+Epoch: 099, Train Loss: 9.4319, Train RMSE: 15.9187, Train MAPE: 12.1403, Train WMAPE: 0.0868, 
+Epoch: 099, Valid Loss: 12.1052, Valid RMSE: 17.8109, Valid MAPE: 0.1591, Valid WMAPE: 0.1324
+Iter: 000, Train Loss: 10.7089, Train RMSE: 18.5121, Train MAPE: 3.7014, Train WMAPE: 0.1011
+Epoch: 100, Training Time: 0.1476 secs
+Epoch: 100, Inference Time: 0.2893 secs
+[SPLIT_LOSS] epoch=100 real_mae=9.305685 synthetic_mae=10.228931
+Epoch: 100, Train Loss: 9.4013, Train RMSE: 16.2046, Train MAPE: 12.6044, Train WMAPE: 0.0899, 
+Epoch: 100, Valid Loss: 12.0967, Valid RMSE: 17.7770, Valid MAPE: 0.1604, Valid WMAPE: 0.1324
+Iter: 000, Train Loss: 10.8189, Train RMSE: 18.5391, Train MAPE: 12.8560, Train WMAPE: 0.0842
+Epoch: 101, Training Time: 0.1493 secs
+Epoch: 101, Inference Time: 0.2952 secs
+[SPLIT_LOSS] epoch=101 real_mae=9.553994 synthetic_mae=9.609326
+Epoch: 101, Train Loss: 9.5457, Train RMSE: 15.9163, Train MAPE: 11.0334, Train WMAPE: 0.0851, 
+Epoch: 101, Valid Loss: 12.0983, Valid RMSE: 17.7837, Valid MAPE: 0.1599, Valid WMAPE: 0.1324
+Iter: 000, Train Loss: 8.9364, Train RMSE: 17.4912, Train MAPE: 11.4087, Train WMAPE: 0.0971
+Epoch: 102, Training Time: 0.1486 secs
+Epoch: 102, Inference Time: 0.2981 secs
+[SPLIT_LOSS] epoch=102 real_mae=9.345665 synthetic_mae=10.080098
+Epoch: 102, Train Loss: 9.3946, Train RMSE: 16.0077, Train MAPE: 11.8458, Train WMAPE: 0.0893, 
+Epoch: 102, Valid Loss: 12.1039, Valid RMSE: 17.8000, Valid MAPE: 0.1592, Valid WMAPE: 0.1324
+Iter: 000, Train Loss: 9.3414, Train RMSE: 15.0854, Train MAPE: 9.4869, Train WMAPE: 0.0954
+Epoch: 103, Training Time: 0.1503 secs
+Epoch: 103, Inference Time: 0.2804 secs
+[SPLIT_LOSS] epoch=103 real_mae=9.400046 synthetic_mae=9.936514
+Epoch: 103, Train Loss: 9.4758, Train RMSE: 16.2534, Train MAPE: 11.1013, Train WMAPE: 0.0888, 
+Epoch: 103, Valid Loss: 12.0781, Valid RMSE: 17.7600, Valid MAPE: 0.1592, Valid WMAPE: 0.1322
+Iter: 000, Train Loss: 9.2242, Train RMSE: 15.1820, Train MAPE: 5.0250, Train WMAPE: 0.0806
+Epoch: 104, Training Time: 0.1507 secs
+Epoch: 104, Inference Time: 0.2990 secs
+[SPLIT_LOSS] epoch=104 real_mae=9.248600 synthetic_mae=10.072546
+Epoch: 104, Train Loss: 9.2842, Train RMSE: 15.6432, Train MAPE: 11.9188, Train WMAPE: 0.0891, 
+Epoch: 104, Valid Loss: 12.0730, Valid RMSE: 17.7609, Valid MAPE: 0.1586, Valid WMAPE: 0.1319
+[CHECKPOINT] best_val_mae=12.073011 epoch=104
+Iter: 000, Train Loss: 9.4284, Train RMSE: 15.8909, Train MAPE: 4.5111, Train WMAPE: 0.0838
+Epoch: 105, Training Time: 0.1503 secs
+Epoch: 105, Inference Time: 0.2919 secs
+[SPLIT_LOSS] epoch=105 real_mae=9.077808 synthetic_mae=9.395090
+Epoch: 105, Train Loss: 9.1266, Train RMSE: 15.3989, Train MAPE: 10.7345, Train WMAPE: 0.0830, 
+Epoch: 105, Valid Loss: 12.0868, Valid RMSE: 17.7679, Valid MAPE: 0.1590, Valid WMAPE: 0.1320
+Iter: 000, Train Loss: 7.6079, Train RMSE: 13.4711, Train MAPE: 2.2537, Train WMAPE: 0.0858
+Epoch: 106, Training Time: 0.1490 secs
+Epoch: 106, Inference Time: 0.2899 secs
+[SPLIT_LOSS] epoch=106 real_mae=9.199924 synthetic_mae=9.894630
+Epoch: 106, Train Loss: 9.2476, Train RMSE: 15.7049, Train MAPE: 10.8767, Train WMAPE: 0.0875, 
+Epoch: 106, Valid Loss: 12.0717, Valid RMSE: 17.7514, Valid MAPE: 0.1585, Valid WMAPE: 0.1319
+[CHECKPOINT] best_val_mae=12.071697 epoch=106
+Iter: 000, Train Loss: 8.5742, Train RMSE: 13.7230, Train MAPE: 5.9447, Train WMAPE: 0.0731
+Epoch: 107, Training Time: 0.1485 secs
+Epoch: 107, Inference Time: 0.2948 secs
+[SPLIT_LOSS] epoch=107 real_mae=9.293581 synthetic_mae=9.859643
+Epoch: 107, Train Loss: 9.3427, Train RMSE: 15.9818, Train MAPE: 10.2342, Train WMAPE: 0.0867, 
+Epoch: 107, Valid Loss: 12.0647, Valid RMSE: 17.7417, Valid MAPE: 0.1583, Valid WMAPE: 0.1317
+[CHECKPOINT] best_val_mae=12.064740 epoch=107
+Iter: 000, Train Loss: 10.4809, Train RMSE: 18.1180, Train MAPE: 13.0484, Train WMAPE: 0.0880
+Epoch: 108, Training Time: 0.1485 secs
+Epoch: 108, Inference Time: 0.2922 secs
+[SPLIT_LOSS] epoch=108 real_mae=9.025126 synthetic_mae=9.622012
+Epoch: 108, Train Loss: 9.0793, Train RMSE: 15.5025, Train MAPE: 11.6542, Train WMAPE: 0.0861, 
+Epoch: 108, Valid Loss: 12.0378, Valid RMSE: 17.7011, Valid MAPE: 0.1583, Valid WMAPE: 0.1315
+[CHECKPOINT] best_val_mae=12.037782 epoch=108
+Iter: 000, Train Loss: 9.2101, Train RMSE: 14.6745, Train MAPE: 1.7896, Train WMAPE: 0.0726
+Epoch: 109, Training Time: 0.1480 secs
+Epoch: 109, Inference Time: 0.2884 secs
+[SPLIT_LOSS] epoch=109 real_mae=8.968577 synthetic_mae=9.385936
+Epoch: 109, Train Loss: 9.0156, Train RMSE: 15.4353, Train MAPE: 11.0313, Train WMAPE: 0.0842, 
+Epoch: 109, Valid Loss: 12.0766, Valid RMSE: 17.7657, Valid MAPE: 0.1580, Valid WMAPE: 0.1317
+Iter: 000, Train Loss: 8.7372, Train RMSE: 15.0374, Train MAPE: 6.0797, Train WMAPE: 0.0764
+Epoch: 110, Training Time: 0.1488 secs
+Epoch: 110, Inference Time: 0.2950 secs
+[SPLIT_LOSS] epoch=110 real_mae=9.009832 synthetic_mae=9.876559
+Epoch: 110, Train Loss: 9.0598, Train RMSE: 15.5415, Train MAPE: 11.0413, Train WMAPE: 0.0851, 
+Epoch: 110, Valid Loss: 12.0672, Valid RMSE: 17.7338, Valid MAPE: 0.1590, Valid WMAPE: 0.1318
+Iter: 000, Train Loss: 9.9396, Train RMSE: 15.7348, Train MAPE: 7.2402, Train WMAPE: 0.0904
+Epoch: 111, Training Time: 0.1476 secs
+Epoch: 111, Inference Time: 0.2934 secs
+[SPLIT_LOSS] epoch=111 real_mae=8.946958 synthetic_mae=9.294711
+Epoch: 111, Train Loss: 8.9787, Train RMSE: 15.3119, Train MAPE: 10.3256, Train WMAPE: 0.0880, 
+Epoch: 111, Valid Loss: 12.0457, Valid RMSE: 17.7176, Valid MAPE: 0.1578, Valid WMAPE: 0.1314
+Iter: 000, Train Loss: 9.5587, Train RMSE: 16.3099, Train MAPE: 16.5408, Train WMAPE: 0.0991
+Epoch: 112, Training Time: 0.1516 secs
+Epoch: 112, Inference Time: 0.3061 secs
+[SPLIT_LOSS] epoch=112 real_mae=9.076693 synthetic_mae=9.394645
+Epoch: 112, Train Loss: 9.1252, Train RMSE: 15.5864, Train MAPE: 10.2475, Train WMAPE: 0.0864, 
+Epoch: 112, Valid Loss: 12.0442, Valid RMSE: 17.6865, Valid MAPE: 0.1600, Valid WMAPE: 0.1317
+Iter: 000, Train Loss: 8.9587, Train RMSE: 14.6698, Train MAPE: 15.5255, Train WMAPE: 0.0808
+Epoch: 113, Training Time: 0.1464 secs
+Epoch: 113, Inference Time: 0.3009 secs
+[SPLIT_LOSS] epoch=113 real_mae=9.260926 synthetic_mae=9.924186
+Epoch: 113, Train Loss: 9.2800, Train RMSE: 15.7269, Train MAPE: 13.4437, Train WMAPE: 0.0879, 
+Epoch: 113, Valid Loss: 12.0747, Valid RMSE: 17.7561, Valid MAPE: 0.1574, Valid WMAPE: 0.1315
+Iter: 000, Train Loss: 9.5560, Train RMSE: 15.2239, Train MAPE: 8.7270, Train WMAPE: 0.0731
+Epoch: 114, Training Time: 0.1488 secs
+Epoch: 114, Inference Time: 0.2915 secs
+[SPLIT_LOSS] epoch=114 real_mae=9.103361 synthetic_mae=9.635043
+Epoch: 114, Train Loss: 9.1699, Train RMSE: 15.7381, Train MAPE: 9.8012, Train WMAPE: 0.0868, 
+Epoch: 114, Valid Loss: 12.0304, Valid RMSE: 17.6885, Valid MAPE: 0.1585, Valid WMAPE: 0.1313
+[CHECKPOINT] best_val_mae=12.030428 epoch=114
+Iter: 000, Train Loss: 9.0845, Train RMSE: 13.6540, Train MAPE: 6.5707, Train WMAPE: 0.0701
+Epoch: 115, Training Time: 0.1472 secs
+Epoch: 115, Inference Time: 0.2977 secs
+[SPLIT_LOSS] epoch=115 real_mae=9.073898 synthetic_mae=9.881077
+Epoch: 115, Train Loss: 9.1246, Train RMSE: 15.7073, Train MAPE: 11.6567, Train WMAPE: 0.0888, 
+Epoch: 115, Valid Loss: 12.0311, Valid RMSE: 17.7095, Valid MAPE: 0.1574, Valid WMAPE: 0.1312
+Iter: 000, Train Loss: 9.5568, Train RMSE: 16.5755, Train MAPE: 16.9076, Train WMAPE: 0.0914
+Epoch: 116, Training Time: 0.1518 secs
+Epoch: 116, Inference Time: 0.2988 secs
+[SPLIT_LOSS] epoch=116 real_mae=9.178886 synthetic_mae=9.990666
+Epoch: 116, Train Loss: 9.2015, Train RMSE: 15.6549, Train MAPE: 11.8812, Train WMAPE: 0.0873, 
+Epoch: 116, Valid Loss: 12.0387, Valid RMSE: 17.7048, Valid MAPE: 0.1582, Valid WMAPE: 0.1312
+Iter: 000, Train Loss: 10.2145, Train RMSE: 15.2117, Train MAPE: 5.2747, Train WMAPE: 0.0715
+Epoch: 117, Training Time: 0.1483 secs
+Epoch: 117, Inference Time: 0.2831 secs
+[SPLIT_LOSS] epoch=117 real_mae=9.252979 synthetic_mae=9.137163
+Epoch: 117, Train Loss: 9.2458, Train RMSE: 15.2657, Train MAPE: 10.5380, Train WMAPE: 0.0846, 
+Epoch: 117, Valid Loss: 12.0596, Valid RMSE: 17.7201, Valid MAPE: 0.1586, Valid WMAPE: 0.1313
+Iter: 000, Train Loss: 7.9521, Train RMSE: 16.2030, Train MAPE: 17.4565, Train WMAPE: 0.0952
+Epoch: 118, Training Time: 0.1449 secs
+Epoch: 118, Inference Time: 0.2995 secs
+[SPLIT_LOSS] epoch=118 real_mae=9.058878 synthetic_mae=9.552420
+Epoch: 118, Train Loss: 9.1225, Train RMSE: 15.5177, Train MAPE: 12.0721, Train WMAPE: 0.0858, 
+Epoch: 118, Valid Loss: 12.1053, Valid RMSE: 17.7792, Valid MAPE: 0.1589, Valid WMAPE: 0.1317
+Iter: 000, Train Loss: 9.3249, Train RMSE: 15.9455, Train MAPE: 10.9689, Train WMAPE: 0.0771
+Epoch: 119, Training Time: 0.1478 secs
+Epoch: 119, Inference Time: 0.3076 secs
+[SPLIT_LOSS] epoch=119 real_mae=8.871635 synthetic_mae=8.760698
+Epoch: 119, Train Loss: 8.8683, Train RMSE: 14.9787, Train MAPE: 9.7691, Train WMAPE: 0.0846, 
+Epoch: 119, Valid Loss: 12.0870, Valid RMSE: 17.7608, Valid MAPE: 0.1585, Valid WMAPE: 0.1315
+Iter: 000, Train Loss: 8.3568, Train RMSE: 13.4325, Train MAPE: 10.6869, Train WMAPE: 0.0789
+Epoch: 120, Training Time: 0.1460 secs
+Epoch: 120, Inference Time: 0.2756 secs
+[SPLIT_LOSS] epoch=120 real_mae=9.121385 synthetic_mae=9.219396
+Epoch: 120, Train Loss: 9.1324, Train RMSE: 15.3501, Train MAPE: 10.3468, Train WMAPE: 0.0828, 
+Epoch: 120, Valid Loss: 12.1018, Valid RMSE: 17.7770, Valid MAPE: 0.1581, Valid WMAPE: 0.1314
+Iter: 000, Train Loss: 6.8760, Train RMSE: 12.1980, Train MAPE: 7.2094, Train WMAPE: 0.0865
+Epoch: 121, Training Time: 0.1522 secs
+Epoch: 121, Inference Time: 0.2993 secs
+[SPLIT_LOSS] epoch=121 real_mae=8.917584 synthetic_mae=9.631441
+Epoch: 121, Train Loss: 8.9555, Train RMSE: 15.0628, Train MAPE: 11.5158, Train WMAPE: 0.0851, 
+Epoch: 121, Valid Loss: 12.1013, Valid RMSE: 17.7620, Valid MAPE: 0.1588, Valid WMAPE: 0.1316
+Iter: 000, Train Loss: 6.4672, Train RMSE: 15.8810, Train MAPE: 12.1670, Train WMAPE: 0.1068
+Epoch: 122, Training Time: 0.1488 secs
+Epoch: 122, Inference Time: 0.2969 secs
+[SPLIT_LOSS] epoch=122 real_mae=9.065355 synthetic_mae=9.799136
+Epoch: 122, Train Loss: 9.1126, Train RMSE: 15.5632, Train MAPE: 11.3747, Train WMAPE: 0.0857, 
+Epoch: 122, Valid Loss: 12.0607, Valid RMSE: 17.7219, Valid MAPE: 0.1579, Valid WMAPE: 0.1311
+Iter: 000, Train Loss: 9.1949, Train RMSE: 14.3818, Train MAPE: 10.0302, Train WMAPE: 0.0928
+Epoch: 123, Training Time: 0.1530 secs
+Epoch: 123, Inference Time: 0.2953 secs
+[SPLIT_LOSS] epoch=123 real_mae=9.042656 synthetic_mae=9.892086
+Epoch: 123, Train Loss: 9.1153, Train RMSE: 15.6024, Train MAPE: 12.5338, Train WMAPE: 0.0873, 
+Epoch: 123, Valid Loss: 12.0522, Valid RMSE: 17.7224, Valid MAPE: 0.1576, Valid WMAPE: 0.1310
+Iter: 000, Train Loss: 7.6381, Train RMSE: 13.9725, Train MAPE: 3.3174, Train WMAPE: 0.0832
+Epoch: 124, Training Time: 0.1508 secs
+Epoch: 124, Inference Time: 0.2838 secs
+[SPLIT_LOSS] epoch=124 real_mae=9.005348 synthetic_mae=9.745011
+Epoch: 124, Train Loss: 9.0462, Train RMSE: 15.5605, Train MAPE: 12.2337, Train WMAPE: 0.0867, 
+Epoch: 124, Valid Loss: 12.0597, Valid RMSE: 17.7178, Valid MAPE: 0.1576, Valid WMAPE: 0.1310
+Iter: 000, Train Loss: 7.0239, Train RMSE: 13.9827, Train MAPE: 9.8589, Train WMAPE: 0.0957
+Epoch: 125, Training Time: 0.1540 secs
+Epoch: 125, Inference Time: 0.2872 secs
+[SPLIT_LOSS] epoch=125 real_mae=9.025416 synthetic_mae=10.140256
+Epoch: 125, Train Loss: 9.0811, Train RMSE: 15.6632, Train MAPE: 10.9361, Train WMAPE: 0.0863, 
+Epoch: 125, Valid Loss: 12.0737, Valid RMSE: 17.7502, Valid MAPE: 0.1579, Valid WMAPE: 0.1311
+Iter: 000, Train Loss: 6.9646, Train RMSE: 11.4846, Train MAPE: 5.7887, Train WMAPE: 0.0829
+Epoch: 126, Training Time: 0.1491 secs
+Epoch: 126, Inference Time: 0.3022 secs
+[SPLIT_LOSS] epoch=126 real_mae=8.781956 synthetic_mae=9.427029
+Epoch: 126, Train Loss: 8.8588, Train RMSE: 15.4040, Train MAPE: 10.9157, Train WMAPE: 0.0857, 
+Epoch: 126, Valid Loss: 12.0677, Valid RMSE: 17.7320, Valid MAPE: 0.1584, Valid WMAPE: 0.1311
+Iter: 000, Train Loss: 7.6988, Train RMSE: 14.3321, Train MAPE: 14.5040, Train WMAPE: 0.0791
+Epoch: 127, Training Time: 0.1515 secs
+Epoch: 127, Inference Time: 0.3077 secs
+[SPLIT_LOSS] epoch=127 real_mae=8.930213 synthetic_mae=9.455356
+Epoch: 127, Train Loss: 9.0025, Train RMSE: 15.4495, Train MAPE: 10.4815, Train WMAPE: 0.0872, 
+Epoch: 127, Valid Loss: 12.0852, Valid RMSE: 17.7472, Valid MAPE: 0.1586, Valid WMAPE: 0.1313
+Iter: 000, Train Loss: 8.5966, Train RMSE: 14.1258, Train MAPE: 10.6549, Train WMAPE: 0.0798
+Epoch: 128, Training Time: 0.1514 secs
+Epoch: 128, Inference Time: 0.2808 secs
+[SPLIT_LOSS] epoch=128 real_mae=9.004127 synthetic_mae=9.737547
+Epoch: 128, Train Loss: 9.0563, Train RMSE: 15.7494, Train MAPE: 10.5008, Train WMAPE: 0.0860, 
+Epoch: 128, Valid Loss: 12.0557, Valid RMSE: 17.7055, Valid MAPE: 0.1580, Valid WMAPE: 0.1310
+Iter: 000, Train Loss: 10.0113, Train RMSE: 17.6836, Train MAPE: 24.9144, Train WMAPE: 0.0947
+Epoch: 129, Training Time: 0.1484 secs
+Epoch: 129, Inference Time: 0.2924 secs
+[SPLIT_LOSS] epoch=129 real_mae=9.295877 synthetic_mae=9.794609
+Epoch: 129, Train Loss: 9.3462, Train RMSE: 15.7427, Train MAPE: 11.3429, Train WMAPE: 0.0851, 
+Epoch: 129, Valid Loss: 12.0520, Valid RMSE: 17.6984, Valid MAPE: 0.1579, Valid WMAPE: 0.1310
+Iter: 000, Train Loss: 9.7638, Train RMSE: 15.6054, Train MAPE: 18.6266, Train WMAPE: 0.0690
+Epoch: 130, Training Time: 0.1504 secs
+Epoch: 130, Inference Time: 0.2918 secs
+[SPLIT_LOSS] epoch=130 real_mae=9.230129 synthetic_mae=9.011216
+Epoch: 130, Train Loss: 9.2174, Train RMSE: 15.2453, Train MAPE: 10.6783, Train WMAPE: 0.0840, 
+Epoch: 130, Valid Loss: 12.0425, Valid RMSE: 17.6741, Valid MAPE: 0.1579, Valid WMAPE: 0.1308
+Iter: 000, Train Loss: 8.0957, Train RMSE: 17.9752, Train MAPE: 18.3652, Train WMAPE: 0.1051
+Epoch: 131, Training Time: 0.1491 secs
+Epoch: 131, Inference Time: 0.2890 secs
+[SPLIT_LOSS] epoch=131 real_mae=8.975349 synthetic_mae=9.340023
+Epoch: 131, Train Loss: 9.0324, Train RMSE: 15.6126, Train MAPE: 10.9334, Train WMAPE: 0.0850, 
+Epoch: 131, Valid Loss: 12.0762, Valid RMSE: 17.7249, Valid MAPE: 0.1578, Valid WMAPE: 0.1310
+Iter: 000, Train Loss: 7.1429, Train RMSE: 12.3470, Train MAPE: 8.3563, Train WMAPE: 0.0827
+Epoch: 132, Training Time: 0.1499 secs
+Epoch: 132, Inference Time: 0.3016 secs
+[SPLIT_LOSS] epoch=132 real_mae=8.749116 synthetic_mae=9.481376
+Epoch: 132, Train Loss: 8.8117, Train RMSE: 15.1487, Train MAPE: 11.2814, Train WMAPE: 0.0827, 
+Epoch: 132, Valid Loss: 12.0731, Valid RMSE: 17.7149, Valid MAPE: 0.1581, Valid WMAPE: 0.1310
+Iter: 000, Train Loss: 9.4713, Train RMSE: 14.9614, Train MAPE: 5.6828, Train WMAPE: 0.0722
+Epoch: 133, Training Time: 0.1454 secs
+Epoch: 133, Inference Time: 0.2939 secs
+[SPLIT_LOSS] epoch=133 real_mae=9.104549 synthetic_mae=9.615070
+Epoch: 133, Train Loss: 9.1803, Train RMSE: 15.8001, Train MAPE: 11.6795, Train WMAPE: 0.0859, 
+Epoch: 133, Valid Loss: 12.0941, Valid RMSE: 17.7516, Valid MAPE: 0.1588, Valid WMAPE: 0.1312
+Iter: 000, Train Loss: 8.9067, Train RMSE: 14.6182, Train MAPE: 6.4124, Train WMAPE: 0.0789
+Epoch: 134, Training Time: 0.1472 secs
+Epoch: 134, Inference Time: 0.3085 secs
+[SPLIT_LOSS] epoch=134 real_mae=8.893287 synthetic_mae=9.070469
+Epoch: 134, Train Loss: 8.9067, Train RMSE: 15.0539, Train MAPE: 10.3687, Train WMAPE: 0.0841, 
+Epoch: 134, Valid Loss: 12.0745, Valid RMSE: 17.7375, Valid MAPE: 0.1569, Valid WMAPE: 0.1308
+Iter: 000, Train Loss: 8.8685, Train RMSE: 15.2456, Train MAPE: 7.8713, Train WMAPE: 0.0811
+Epoch: 135, Training Time: 0.1516 secs
+Epoch: 135, Inference Time: 0.2922 secs
+[SPLIT_LOSS] epoch=135 real_mae=8.669230 synthetic_mae=9.264587
+Epoch: 135, Train Loss: 8.7451, Train RMSE: 15.0259, Train MAPE: 11.2032, Train WMAPE: 0.0847, 
+Epoch: 135, Valid Loss: 12.0640, Valid RMSE: 17.7090, Valid MAPE: 0.1582, Valid WMAPE: 0.1308
+Iter: 000, Train Loss: 8.7565, Train RMSE: 16.0458, Train MAPE: 11.0887, Train WMAPE: 0.0808
+Epoch: 136, Training Time: 0.1502 secs
+Epoch: 136, Inference Time: 0.2856 secs
+[SPLIT_LOSS] epoch=136 real_mae=8.923087 synthetic_mae=9.488277
+Epoch: 136, Train Loss: 8.9553, Train RMSE: 15.1686, Train MAPE: 10.5182, Train WMAPE: 0.0824, 
+Epoch: 136, Valid Loss: 12.0309, Valid RMSE: 17.6617, Valid MAPE: 0.1579, Valid WMAPE: 0.1305
+Iter: 000, Train Loss: 9.8437, Train RMSE: 15.6197, Train MAPE: 1.5183, Train WMAPE: 0.0737
+Epoch: 137, Training Time: 0.1483 secs
+Epoch: 137, Inference Time: 0.2992 secs
+[SPLIT_LOSS] epoch=137 real_mae=8.993996 synthetic_mae=9.409856
+Epoch: 137, Train Loss: 9.0547, Train RMSE: 15.4098, Train MAPE: 11.3392, Train WMAPE: 0.0857, 
+Epoch: 137, Valid Loss: 12.0850, Valid RMSE: 17.7474, Valid MAPE: 0.1582, Valid WMAPE: 0.1310
+Iter: 000, Train Loss: 7.2806, Train RMSE: 12.1266, Train MAPE: 4.6000, Train WMAPE: 0.0803
+Epoch: 138, Training Time: 0.1479 secs
+Epoch: 138, Inference Time: 0.2846 secs
+[SPLIT_LOSS] epoch=138 real_mae=9.094356 synthetic_mae=9.948531
+Epoch: 138, Train Loss: 9.1531, Train RMSE: 15.7916, Train MAPE: 12.0720, Train WMAPE: 0.0859, 
+Epoch: 138, Valid Loss: 12.0603, Valid RMSE: 17.7027, Valid MAPE: 0.1577, Valid WMAPE: 0.1307
+Iter: 000, Train Loss: 9.5493, Train RMSE: 14.8955, Train MAPE: 9.8697, Train WMAPE: 0.0811
+Epoch: 139, Training Time: 0.1477 secs
+Epoch: 139, Inference Time: 0.2803 secs
+[SPLIT_LOSS] epoch=139 real_mae=9.064821 synthetic_mae=9.064070
+Epoch: 139, Train Loss: 9.0609, Train RMSE: 15.0232, Train MAPE: 10.6024, Train WMAPE: 0.0826, 
+Epoch: 139, Valid Loss: 12.0520, Valid RMSE: 17.6865, Valid MAPE: 0.1577, Valid WMAPE: 0.1306
+Iter: 000, Train Loss: 9.5250, Train RMSE: 15.5855, Train MAPE: 6.5224, Train WMAPE: 0.0796
+Epoch: 140, Training Time: 0.1464 secs
+Epoch: 140, Inference Time: 0.2931 secs
+[SPLIT_LOSS] epoch=140 real_mae=8.795634 synthetic_mae=9.585996
+Epoch: 140, Train Loss: 8.8786, Train RMSE: 15.4013, Train MAPE: 10.4682, Train WMAPE: 0.0849, 
+Epoch: 140, Valid Loss: 12.0407, Valid RMSE: 17.6761, Valid MAPE: 0.1583, Valid WMAPE: 0.1307
+Iter: 000, Train Loss: 8.2736, Train RMSE: 13.6261, Train MAPE: 8.3448, Train WMAPE: 0.0748
+Epoch: 141, Training Time: 0.1485 secs
+Epoch: 141, Inference Time: 0.2976 secs
+[SPLIT_LOSS] epoch=141 real_mae=8.867777 synthetic_mae=9.700559
+Epoch: 141, Train Loss: 8.9167, Train RMSE: 15.2677, Train MAPE: 10.6859, Train WMAPE: 0.0840, 
+Epoch: 141, Valid Loss: 12.0261, Valid RMSE: 17.6725, Valid MAPE: 0.1569, Valid WMAPE: 0.1304
+[CHECKPOINT] best_val_mae=12.026141 epoch=141
+Iter: 000, Train Loss: 9.5553, Train RMSE: 16.1953, Train MAPE: 5.7344, Train WMAPE: 0.0825
+Epoch: 142, Training Time: 0.1473 secs
+Epoch: 142, Inference Time: 0.3063 secs
+[SPLIT_LOSS] epoch=142 real_mae=9.317825 synthetic_mae=9.442155
+Epoch: 142, Train Loss: 9.3012, Train RMSE: 15.7017, Train MAPE: 9.2968, Train WMAPE: 0.0817, 
+Epoch: 142, Valid Loss: 12.0618, Valid RMSE: 17.7213, Valid MAPE: 0.1579, Valid WMAPE: 0.1307
+Iter: 000, Train Loss: 7.4215, Train RMSE: 14.4473, Train MAPE: 19.9831, Train WMAPE: 0.1038
+Epoch: 143, Training Time: 0.1483 secs
+Epoch: 143, Inference Time: 0.2910 secs
+[SPLIT_LOSS] epoch=143 real_mae=9.017951 synthetic_mae=9.539629
+Epoch: 143, Train Loss: 9.0653, Train RMSE: 15.3670, Train MAPE: 11.5142, Train WMAPE: 0.0850, 
+Epoch: 143, Valid Loss: 12.0490, Valid RMSE: 17.6979, Valid MAPE: 0.1574, Valid WMAPE: 0.1305
+Iter: 000, Train Loss: 8.1866, Train RMSE: 14.0330, Train MAPE: 10.5104, Train WMAPE: 0.0838
+Epoch: 144, Training Time: 0.1512 secs
+Epoch: 144, Inference Time: 0.2909 secs
+[SPLIT_LOSS] epoch=144 real_mae=8.970526 synthetic_mae=9.168154
+Epoch: 144, Train Loss: 9.0201, Train RMSE: 15.2947, Train MAPE: 10.8761, Train WMAPE: 0.0826, 
+Epoch: 144, Valid Loss: 12.0555, Valid RMSE: 17.7163, Valid MAPE: 0.1570, Valid WMAPE: 0.1306
+Iter: 000, Train Loss: 11.0215, Train RMSE: 16.7920, Train MAPE: 2.8099, Train WMAPE: 0.0799
+Epoch: 145, Training Time: 0.1471 secs
+Epoch: 145, Inference Time: 0.2885 secs
+[SPLIT_LOSS] epoch=145 real_mae=9.044197 synthetic_mae=8.652001
+Epoch: 145, Train Loss: 9.0261, Train RMSE: 15.0733, Train MAPE: 9.7793, Train WMAPE: 0.0818, 
+Epoch: 145, Valid Loss: 12.0556, Valid RMSE: 17.7051, Valid MAPE: 0.1582, Valid WMAPE: 0.1308
+Iter: 000, Train Loss: 9.7427, Train RMSE: 15.4285, Train MAPE: 5.4854, Train WMAPE: 0.0737
+Epoch: 146, Training Time: 0.1470 secs
+Epoch: 146, Inference Time: 0.3020 secs
+[SPLIT_LOSS] epoch=146 real_mae=8.855507 synthetic_mae=9.260258
+Epoch: 146, Train Loss: 8.9123, Train RMSE: 15.3535, Train MAPE: 11.4466, Train WMAPE: 0.0835, 
+Epoch: 146, Valid Loss: 12.0696, Valid RMSE: 17.7221, Valid MAPE: 0.1573, Valid WMAPE: 0.1306
+Iter: 000, Train Loss: 9.8834, Train RMSE: 18.4248, Train MAPE: 11.1951, Train WMAPE: 0.0898
+Epoch: 147, Training Time: 0.1478 secs
+Epoch: 147, Inference Time: 0.2937 secs
+[SPLIT_LOSS] epoch=147 real_mae=9.044225 synthetic_mae=9.782941
+Epoch: 147, Train Loss: 9.0992, Train RMSE: 15.5558, Train MAPE: 11.0629, Train WMAPE: 0.0832, 
+Epoch: 147, Valid Loss: 12.0778, Valid RMSE: 17.7251, Valid MAPE: 0.1577, Valid WMAPE: 0.1307
+Iter: 000, Train Loss: 8.5468, Train RMSE: 15.9286, Train MAPE: 13.3920, Train WMAPE: 0.0969
+Epoch: 148, Training Time: 0.1498 secs
+Epoch: 148, Inference Time: 0.2955 secs
+[SPLIT_LOSS] epoch=148 real_mae=8.771004 synthetic_mae=9.541526
+Epoch: 148, Train Loss: 8.8125, Train RMSE: 15.1500, Train MAPE: 11.4232, Train WMAPE: 0.0838, 
+Epoch: 148, Valid Loss: 12.0780, Valid RMSE: 17.7359, Valid MAPE: 0.1581, Valid WMAPE: 0.1308
+Iter: 000, Train Loss: 8.4134, Train RMSE: 13.4272, Train MAPE: 7.9061, Train WMAPE: 0.0694
+Epoch: 149, Training Time: 0.1495 secs
+Epoch: 149, Inference Time: 0.2868 secs
+[SPLIT_LOSS] epoch=149 real_mae=9.121486 synthetic_mae=9.432882
+Epoch: 149, Train Loss: 9.1338, Train RMSE: 15.3062, Train MAPE: 10.0583, Train WMAPE: 0.0799, 
+Epoch: 149, Valid Loss: 12.0608, Valid RMSE: 17.6889, Valid MAPE: 0.1581, Valid WMAPE: 0.1307
+Iter: 000, Train Loss: 8.9007, Train RMSE: 15.0551, Train MAPE: 5.0109, Train WMAPE: 0.0793
+Epoch: 150, Training Time: 0.1484 secs
+Epoch: 150, Inference Time: 0.2874 secs
+[SPLIT_LOSS] epoch=150 real_mae=8.974894 synthetic_mae=9.451875
+Epoch: 150, Train Loss: 9.0076, Train RMSE: 15.3595, Train MAPE: 11.2451, Train WMAPE: 0.0840, 
+Epoch: 150, Valid Loss: 12.0640, Valid RMSE: 17.6979, Valid MAPE: 0.1577, Valid WMAPE: 0.1306
+Iter: 000, Train Loss: 10.3011, Train RMSE: 16.8437, Train MAPE: 16.5934, Train WMAPE: 0.0826
+Epoch: 151, Training Time: 0.1502 secs
+Epoch: 151, Inference Time: 0.2810 secs
+[SPLIT_LOSS] epoch=151 real_mae=8.624486 synthetic_mae=9.555533
+Epoch: 151, Train Loss: 8.6868, Train RMSE: 14.9020, Train MAPE: 10.7804, Train WMAPE: 0.0837, 
+Epoch: 151, Valid Loss: 12.0265, Valid RMSE: 17.6585, Valid MAPE: 0.1573, Valid WMAPE: 0.1303
+Iter: 000, Train Loss: 7.9644, Train RMSE: 12.9121, Train MAPE: 2.9964, Train WMAPE: 0.0712
+Epoch: 152, Training Time: 0.1510 secs
+Epoch: 152, Inference Time: 0.2864 secs
+[SPLIT_LOSS] epoch=152 real_mae=8.598899 synthetic_mae=8.940456
+Epoch: 152, Train Loss: 8.6457, Train RMSE: 14.7274, Train MAPE: 10.6597, Train WMAPE: 0.0820, 
+Epoch: 152, Valid Loss: 12.0356, Valid RMSE: 17.6657, Valid MAPE: 0.1575, Valid WMAPE: 0.1304
+Iter: 000, Train Loss: 8.7306, Train RMSE: 14.1196, Train MAPE: 8.7776, Train WMAPE: 0.0691
+Epoch: 153, Training Time: 0.1458 secs
+Epoch: 153, Inference Time: 0.2865 secs
+[SPLIT_LOSS] epoch=153 real_mae=8.814154 synthetic_mae=9.481877
+Epoch: 153, Train Loss: 8.8751, Train RMSE: 15.3471, Train MAPE: 10.1976, Train WMAPE: 0.0820, 
+Epoch: 153, Valid Loss: 12.0208, Valid RMSE: 17.6499, Valid MAPE: 0.1573, Valid WMAPE: 0.1303
+[CHECKPOINT] best_val_mae=12.020774 epoch=153
+Iter: 000, Train Loss: 10.4553, Train RMSE: 18.0265, Train MAPE: 7.7394, Train WMAPE: 0.0844
+Epoch: 154, Training Time: 0.1495 secs
+Epoch: 154, Inference Time: 0.2959 secs
+[SPLIT_LOSS] epoch=154 real_mae=8.864872 synthetic_mae=9.193422
+Epoch: 154, Train Loss: 8.9013, Train RMSE: 15.1505, Train MAPE: 10.1739, Train WMAPE: 0.0810, 
+Epoch: 154, Valid Loss: 12.0237, Valid RMSE: 17.6567, Valid MAPE: 0.1570, Valid WMAPE: 0.1302
+Iter: 000, Train Loss: 7.7391, Train RMSE: 12.9491, Train MAPE: 4.0205, Train WMAPE: 0.0829
+Epoch: 155, Training Time: 0.1497 secs
+Epoch: 155, Inference Time: 0.2751 secs
+[SPLIT_LOSS] epoch=155 real_mae=8.737476 synthetic_mae=9.596644
+Epoch: 155, Train Loss: 8.7841, Train RMSE: 15.1528, Train MAPE: 9.9204, Train WMAPE: 0.0831, 
+Epoch: 155, Valid Loss: 12.0423, Valid RMSE: 17.6767, Valid MAPE: 0.1574, Valid WMAPE: 0.1304
+Iter: 000, Train Loss: 8.5343, Train RMSE: 14.3303, Train MAPE: 7.9659, Train WMAPE: 0.0912
+Epoch: 156, Training Time: 0.1477 secs
+Epoch: 156, Inference Time: 0.2934 secs
+[SPLIT_LOSS] epoch=156 real_mae=8.847398 synthetic_mae=8.892143
+Epoch: 156, Train Loss: 8.8833, Train RMSE: 15.1839, Train MAPE: 10.8093, Train WMAPE: 0.0821, 
+Epoch: 156, Valid Loss: 12.0781, Valid RMSE: 17.7255, Valid MAPE: 0.1576, Valid WMAPE: 0.1306
+Iter: 000, Train Loss: 7.9933, Train RMSE: 13.8207, Train MAPE: 2.0026, Train WMAPE: 0.0825
+Epoch: 157, Training Time: 0.1503 secs
+Epoch: 157, Inference Time: 0.2868 secs
+[SPLIT_LOSS] epoch=157 real_mae=8.850208 synthetic_mae=9.378513
+Epoch: 157, Train Loss: 8.8825, Train RMSE: 15.0703, Train MAPE: 11.0547, Train WMAPE: 0.0805, 
+Epoch: 157, Valid Loss: 12.0663, Valid RMSE: 17.7045, Valid MAPE: 0.1577, Valid WMAPE: 0.1306
+Iter: 000, Train Loss: 6.6655, Train RMSE: 12.5932, Train MAPE: 2.8119, Train WMAPE: 0.0990
+Epoch: 158, Training Time: 0.1505 secs
+Epoch: 158, Inference Time: 0.3009 secs
+[SPLIT_LOSS] epoch=158 real_mae=8.904314 synthetic_mae=9.147179
+Epoch: 158, Train Loss: 8.9484, Train RMSE: 15.2463, Train MAPE: 10.4295, Train WMAPE: 0.0835, 
+Epoch: 158, Valid Loss: 12.0610, Valid RMSE: 17.6981, Valid MAPE: 0.1579, Valid WMAPE: 0.1305
+Iter: 000, Train Loss: 8.3610, Train RMSE: 14.5031, Train MAPE: 9.5145, Train WMAPE: 0.0945
+Epoch: 159, Training Time: 0.1534 secs
+Epoch: 159, Inference Time: 0.3032 secs
+[SPLIT_LOSS] epoch=159 real_mae=8.427581 synthetic_mae=9.691120
+Epoch: 159, Train Loss: 8.5153, Train RMSE: 15.0669, Train MAPE: 9.8936, Train WMAPE: 0.0843, 
+Epoch: 159, Valid Loss: 12.0696, Valid RMSE: 17.7151, Valid MAPE: 0.1576, Valid WMAPE: 0.1305
+Iter: 000, Train Loss: 10.2777, Train RMSE: 16.2383, Train MAPE: 4.3339, Train WMAPE: 0.0765
+Epoch: 160, Training Time: 0.1511 secs
+Epoch: 160, Inference Time: 0.2870 secs
+[SPLIT_LOSS] epoch=160 real_mae=9.108276 synthetic_mae=9.219279
+Epoch: 160, Train Loss: 9.1409, Train RMSE: 15.4465, Train MAPE: 11.5490, Train WMAPE: 0.0833, 
+Epoch: 160, Valid Loss: 12.0488, Valid RMSE: 17.6823, Valid MAPE: 0.1578, Valid WMAPE: 0.1304
+Iter: 000, Train Loss: 10.1103, Train RMSE: 16.3091, Train MAPE: 10.6486, Train WMAPE: 0.0829
+Epoch: 161, Training Time: 0.1478 secs
+Epoch: 161, Inference Time: 0.2946 secs
+[SPLIT_LOSS] epoch=161 real_mae=8.936296 synthetic_mae=9.719076
+Epoch: 161, Train Loss: 9.0014, Train RMSE: 15.4277, Train MAPE: 10.7125, Train WMAPE: 0.0821, 
+Epoch: 161, Valid Loss: 12.0209, Valid RMSE: 17.6552, Valid MAPE: 0.1564, Valid WMAPE: 0.1301
+Iter: 000, Train Loss: 8.6257, Train RMSE: 13.8346, Train MAPE: 14.0140, Train WMAPE: 0.0789
+Epoch: 162, Training Time: 0.1464 secs
+Epoch: 162, Inference Time: 0.2870 secs
+[SPLIT_LOSS] epoch=162 real_mae=8.483396 synthetic_mae=9.634377
+Epoch: 162, Train Loss: 8.5729, Train RMSE: 14.7974, Train MAPE: 10.0822, Train WMAPE: 0.0814, 
+Epoch: 162, Valid Loss: 12.0409, Valid RMSE: 17.6888, Valid MAPE: 0.1577, Valid WMAPE: 0.1304
+Iter: 000, Train Loss: 8.1450, Train RMSE: 14.8531, Train MAPE: 9.4827, Train WMAPE: 0.0920
+Epoch: 163, Training Time: 0.1517 secs
+Epoch: 163, Inference Time: 0.3073 secs
+[SPLIT_LOSS] epoch=163 real_mae=8.458735 synthetic_mae=9.624970
+Epoch: 163, Train Loss: 8.5303, Train RMSE: 14.9942, Train MAPE: 10.1896, Train WMAPE: 0.0859, 
+Epoch: 163, Valid Loss: 12.0552, Valid RMSE: 17.7018, Valid MAPE: 0.1573, Valid WMAPE: 0.1304
+Iter: 000, Train Loss: 9.2351, Train RMSE: 14.1588, Train MAPE: 3.9242, Train WMAPE: 0.0781
+Epoch: 164, Training Time: 0.1456 secs
+Epoch: 164, Inference Time: 0.2824 secs
+[SPLIT_LOSS] epoch=164 real_mae=8.595515 synthetic_mae=9.061303
+Epoch: 164, Train Loss: 8.6077, Train RMSE: 14.5330, Train MAPE: 9.5355, Train WMAPE: 0.0811, 
+Epoch: 164, Valid Loss: 12.0551, Valid RMSE: 17.7100, Valid MAPE: 0.1577, Valid WMAPE: 0.1305
+Iter: 000, Train Loss: 8.7664, Train RMSE: 16.6078, Train MAPE: 14.9169, Train WMAPE: 0.1000
+Epoch: 165, Training Time: 0.1481 secs
+Epoch: 165, Inference Time: 0.3120 secs
+[SPLIT_LOSS] epoch=165 real_mae=8.898530 synthetic_mae=9.262568
+Epoch: 165, Train Loss: 8.9128, Train RMSE: 15.1193, Train MAPE: 10.8955, Train WMAPE: 0.0852, 
+Epoch: 165, Valid Loss: 12.0494, Valid RMSE: 17.7018, Valid MAPE: 0.1573, Valid WMAPE: 0.1303
+Iter: 000, Train Loss: 9.1345, Train RMSE: 15.0070, Train MAPE: 0.1419, Train WMAPE: 0.0707
+Epoch: 166, Training Time: 0.1501 secs
+Epoch: 166, Inference Time: 0.3020 secs
+[SPLIT_LOSS] epoch=166 real_mae=8.491701 synthetic_mae=9.399628
+Epoch: 166, Train Loss: 8.5764, Train RMSE: 14.9536, Train MAPE: 11.6802, Train WMAPE: 0.0816, 
+Epoch: 166, Valid Loss: 12.0675, Valid RMSE: 17.7057, Valid MAPE: 0.1572, Valid WMAPE: 0.1303
+Iter: 000, Train Loss: 10.2137, Train RMSE: 17.0829, Train MAPE: 6.5502, Train WMAPE: 0.0836
+Epoch: 167, Training Time: 0.1509 secs
+Epoch: 167, Inference Time: 0.3224 secs
+[SPLIT_LOSS] epoch=167 real_mae=8.888084 synthetic_mae=9.390899
+Epoch: 167, Train Loss: 8.9393, Train RMSE: 15.2825, Train MAPE: 10.7393, Train WMAPE: 0.0843, 
+Epoch: 167, Valid Loss: 12.0538, Valid RMSE: 17.6996, Valid MAPE: 0.1572, Valid WMAPE: 0.1303
+Iter: 000, Train Loss: 6.2640, Train RMSE: 13.3347, Train MAPE: 7.4306, Train WMAPE: 0.0993
+Epoch: 168, Training Time: 0.1484 secs
+Epoch: 168, Inference Time: 0.2889 secs
+[SPLIT_LOSS] epoch=168 real_mae=8.633510 synthetic_mae=9.436514
+Epoch: 168, Train Loss: 8.6855, Train RMSE: 14.9974, Train MAPE: 10.4357, Train WMAPE: 0.0830, 
+Epoch: 168, Valid Loss: 12.0255, Valid RMSE: 17.6573, Valid MAPE: 0.1569, Valid WMAPE: 0.1301
+Iter: 000, Train Loss: 8.8185, Train RMSE: 16.2535, Train MAPE: 19.9375, Train WMAPE: 0.0806
+Epoch: 169, Training Time: 0.1511 secs
+Epoch: 169, Inference Time: 0.2978 secs
+[SPLIT_LOSS] epoch=169 real_mae=8.794769 synthetic_mae=10.256593
+Epoch: 169, Train Loss: 8.9042, Train RMSE: 15.4424, Train MAPE: 11.1288, Train WMAPE: 0.0826, 
+Epoch: 169, Valid Loss: 12.0256, Valid RMSE: 17.6509, Valid MAPE: 0.1571, Valid WMAPE: 0.1301
+Iter: 000, Train Loss: 9.2343, Train RMSE: 14.9470, Train MAPE: 6.4298, Train WMAPE: 0.0711
+Epoch: 170, Training Time: 0.1484 secs
+Epoch: 170, Inference Time: 0.2904 secs
+[SPLIT_LOSS] epoch=170 real_mae=8.731613 synthetic_mae=10.277600
+Epoch: 170, Train Loss: 8.8741, Train RMSE: 15.7569, Train MAPE: 11.9702, Train WMAPE: 0.0868, 
+Epoch: 170, Valid Loss: 12.0110, Valid RMSE: 17.6432, Valid MAPE: 0.1569, Valid WMAPE: 0.1300
+[CHECKPOINT] best_val_mae=12.010991 epoch=170
+Iter: 000, Train Loss: 8.7859, Train RMSE: 13.7689, Train MAPE: 1.7491, Train WMAPE: 0.0758
+Epoch: 171, Training Time: 0.1513 secs
+Epoch: 171, Inference Time: 0.3097 secs
+[SPLIT_LOSS] epoch=171 real_mae=8.794189 synthetic_mae=9.704454
+Epoch: 171, Train Loss: 8.8838, Train RMSE: 15.4670, Train MAPE: 10.5293, Train WMAPE: 0.0823, 
+Epoch: 171, Valid Loss: 12.0280, Valid RMSE: 17.6621, Valid MAPE: 0.1575, Valid WMAPE: 0.1302
+Iter: 000, Train Loss: 7.7704, Train RMSE: 13.4110, Train MAPE: 5.7020, Train WMAPE: 0.0733
+Epoch: 172, Training Time: 0.1460 secs
+Epoch: 172, Inference Time: 0.2975 secs
+[SPLIT_LOSS] epoch=172 real_mae=8.794113 synthetic_mae=10.296579
+Epoch: 172, Train Loss: 8.9047, Train RMSE: 15.7753, Train MAPE: 11.7845, Train WMAPE: 0.0842, 
+Epoch: 172, Valid Loss: 12.0609, Valid RMSE: 17.7002, Valid MAPE: 0.1568, Valid WMAPE: 0.1304
+Iter: 000, Train Loss: 10.4233, Train RMSE: 16.8393, Train MAPE: 2.9027, Train WMAPE: 0.0734
+Epoch: 173, Training Time: 0.1489 secs
+Epoch: 173, Inference Time: 0.2811 secs
+[SPLIT_LOSS] epoch=173 real_mae=8.787915 synthetic_mae=8.574140
+Epoch: 173, Train Loss: 8.7897, Train RMSE: 14.8096, Train MAPE: 10.6645, Train WMAPE: 0.0840, 
+Epoch: 173, Valid Loss: 12.0416, Valid RMSE: 17.6787, Valid MAPE: 0.1571, Valid WMAPE: 0.1301
+Iter: 000, Train Loss: 8.5304, Train RMSE: 15.2674, Train MAPE: 13.7368, Train WMAPE: 0.0959
+Epoch: 174, Training Time: 0.1535 secs
+Epoch: 174, Inference Time: 0.2909 secs
+[SPLIT_LOSS] epoch=174 real_mae=9.018939 synthetic_mae=9.061623
+Epoch: 174, Train Loss: 9.0379, Train RMSE: 15.1793, Train MAPE: 10.2608, Train WMAPE: 0.0809, 
+Epoch: 174, Valid Loss: 12.0453, Valid RMSE: 17.6787, Valid MAPE: 0.1574, Valid WMAPE: 0.1302
+Iter: 000, Train Loss: 9.3397, Train RMSE: 14.8777, Train MAPE: 12.6051, Train WMAPE: 0.0685
+Epoch: 175, Training Time: 0.1486 secs
+Epoch: 175, Inference Time: 0.2947 secs
+[SPLIT_LOSS] epoch=175 real_mae=8.854142 synthetic_mae=9.837485
+Epoch: 175, Train Loss: 8.9089, Train RMSE: 15.4016, Train MAPE: 10.1858, Train WMAPE: 0.0818, 
+Epoch: 175, Valid Loss: 12.0387, Valid RMSE: 17.6801, Valid MAPE: 0.1571, Valid WMAPE: 0.1301
+Iter: 000, Train Loss: 7.6145, Train RMSE: 12.9968, Train MAPE: 7.7853, Train WMAPE: 0.0788
+Epoch: 176, Training Time: 0.1508 secs
+Epoch: 176, Inference Time: 0.2798 secs
+[SPLIT_LOSS] epoch=176 real_mae=8.625045 synthetic_mae=9.074935
+Epoch: 176, Train Loss: 8.6684, Train RMSE: 14.8172, Train MAPE: 10.4241, Train WMAPE: 0.0809, 
+Epoch: 176, Valid Loss: 12.0421, Valid RMSE: 17.6787, Valid MAPE: 0.1572, Valid WMAPE: 0.1301
+Iter: 000, Train Loss: 7.3766, Train RMSE: 13.4751, Train MAPE: 5.0300, Train WMAPE: 0.0803
+Epoch: 177, Training Time: 0.1483 secs
+Epoch: 177, Inference Time: 0.3020 secs
+[SPLIT_LOSS] epoch=177 real_mae=8.614945 synthetic_mae=9.273042
+Epoch: 177, Train Loss: 8.6837, Train RMSE: 14.9633, Train MAPE: 11.2280, Train WMAPE: 0.0825, 
+Epoch: 177, Valid Loss: 12.0537, Valid RMSE: 17.6954, Valid MAPE: 0.1571, Valid WMAPE: 0.1301
+Iter: 000, Train Loss: 7.6344, Train RMSE: 16.6441, Train MAPE: 13.8784, Train WMAPE: 0.0969
+Epoch: 178, Training Time: 0.1497 secs
+Epoch: 178, Inference Time: 0.2919 secs
+[SPLIT_LOSS] epoch=178 real_mae=8.383722 synthetic_mae=9.484514
+Epoch: 178, Train Loss: 8.4777, Train RMSE: 14.7711, Train MAPE: 10.6492, Train WMAPE: 0.0810, 
+Epoch: 178, Valid Loss: 12.0581, Valid RMSE: 17.7038, Valid MAPE: 0.1572, Valid WMAPE: 0.1303
+Iter: 000, Train Loss: 9.8672, Train RMSE: 15.1681, Train MAPE: 13.9873, Train WMAPE: 0.0729
+Epoch: 179, Training Time: 0.1458 secs
+Epoch: 179, Inference Time: 0.2908 secs
+[SPLIT_LOSS] epoch=179 real_mae=8.538848 synthetic_mae=9.327848
+Epoch: 179, Train Loss: 8.6007, Train RMSE: 14.9417, Train MAPE: 9.7478, Train WMAPE: 0.0827, 
+Epoch: 179, Valid Loss: 12.0812, Valid RMSE: 17.7292, Valid MAPE: 0.1578, Valid WMAPE: 0.1305
+Iter: 000, Train Loss: 9.1922, Train RMSE: 15.8958, Train MAPE: 8.9001, Train WMAPE: 0.0829
+Epoch: 180, Training Time: 0.1486 secs
+Epoch: 180, Inference Time: 0.2925 secs
+[SPLIT_LOSS] epoch=180 real_mae=8.635740 synthetic_mae=9.173918
+Epoch: 180, Train Loss: 8.6850, Train RMSE: 14.9633, Train MAPE: 11.7056, Train WMAPE: 0.0814, 
+Epoch: 180, Valid Loss: 12.1173, Valid RMSE: 17.7858, Valid MAPE: 0.1570, Valid WMAPE: 0.1305
+Iter: 000, Train Loss: 8.5263, Train RMSE: 14.8448, Train MAPE: 9.1538, Train WMAPE: 0.0941
+Epoch: 181, Training Time: 0.1497 secs
+Epoch: 181, Inference Time: 0.2914 secs
+[SPLIT_LOSS] epoch=181 real_mae=8.609122 synthetic_mae=9.543710
+Epoch: 181, Train Loss: 8.6831, Train RMSE: 15.0178, Train MAPE: 11.0903, Train WMAPE: 0.0831, 
+Epoch: 181, Valid Loss: 12.0363, Valid RMSE: 17.6629, Valid MAPE: 0.1574, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 8.1233, Train RMSE: 14.1164, Train MAPE: 12.5521, Train WMAPE: 0.0726
+Epoch: 182, Training Time: 0.1486 secs
+Epoch: 182, Inference Time: 0.2871 secs
+[SPLIT_LOSS] epoch=182 real_mae=8.853105 synthetic_mae=9.501208
+Epoch: 182, Train Loss: 8.8965, Train RMSE: 15.3219, Train MAPE: 10.7973, Train WMAPE: 0.0805, 
+Epoch: 182, Valid Loss: 12.0368, Valid RMSE: 17.6758, Valid MAPE: 0.1564, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 10.1522, Train RMSE: 17.3232, Train MAPE: 22.5749, Train WMAPE: 0.0815
+Epoch: 183, Training Time: 0.1487 secs
+Epoch: 183, Inference Time: 0.2991 secs
+[SPLIT_LOSS] epoch=183 real_mae=8.459623 synthetic_mae=8.787555
+Epoch: 183, Train Loss: 8.4851, Train RMSE: 14.4311, Train MAPE: 10.5864, Train WMAPE: 0.0796, 
+Epoch: 183, Valid Loss: 12.0355, Valid RMSE: 17.6750, Valid MAPE: 0.1568, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 8.6116, Train RMSE: 13.7417, Train MAPE: 12.8019, Train WMAPE: 0.0762
+Epoch: 184, Training Time: 0.1497 secs
+Epoch: 184, Inference Time: 0.3058 secs
+[SPLIT_LOSS] epoch=184 real_mae=8.388360 synthetic_mae=8.592029
+Epoch: 184, Train Loss: 8.4158, Train RMSE: 14.3091, Train MAPE: 9.7246, Train WMAPE: 0.0815, 
+Epoch: 184, Valid Loss: 12.0382, Valid RMSE: 17.6677, Valid MAPE: 0.1563, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 9.3008, Train RMSE: 14.4798, Train MAPE: 10.9149, Train WMAPE: 0.0685
+Epoch: 185, Training Time: 0.1497 secs
+Epoch: 185, Inference Time: 0.3023 secs
+[SPLIT_LOSS] epoch=185 real_mae=8.575885 synthetic_mae=8.767016
+Epoch: 185, Train Loss: 8.5873, Train RMSE: 14.5929, Train MAPE: 9.5758, Train WMAPE: 0.0819, 
+Epoch: 185, Valid Loss: 12.0292, Valid RMSE: 17.6586, Valid MAPE: 0.1566, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 7.9143, Train RMSE: 13.5831, Train MAPE: 6.0576, Train WMAPE: 0.0755
+Epoch: 186, Training Time: 0.1466 secs
+Epoch: 186, Inference Time: 0.2972 secs
+[SPLIT_LOSS] epoch=186 real_mae=8.685306 synthetic_mae=9.353151
+Epoch: 186, Train Loss: 8.7292, Train RMSE: 15.0427, Train MAPE: 9.4632, Train WMAPE: 0.0816, 
+Epoch: 186, Valid Loss: 12.0079, Valid RMSE: 17.6170, Valid MAPE: 0.1572, Valid WMAPE: 0.1299
+[CHECKPOINT] best_val_mae=12.007885 epoch=186
+Iter: 000, Train Loss: 7.3676, Train RMSE: 14.8507, Train MAPE: 3.3099, Train WMAPE: 0.0977
+Epoch: 187, Training Time: 0.1495 secs
+Epoch: 187, Inference Time: 0.2876 secs
+[SPLIT_LOSS] epoch=187 real_mae=8.827626 synthetic_mae=8.625554
+Epoch: 187, Train Loss: 8.8219, Train RMSE: 14.9960, Train MAPE: 9.0604, Train WMAPE: 0.0792, 
+Epoch: 187, Valid Loss: 12.0272, Valid RMSE: 17.6529, Valid MAPE: 0.1571, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 8.9303, Train RMSE: 14.5973, Train MAPE: 6.3765, Train WMAPE: 0.0788
+Epoch: 188, Training Time: 0.1518 secs
+Epoch: 188, Inference Time: 0.3031 secs
+[SPLIT_LOSS] epoch=188 real_mae=9.034739 synthetic_mae=9.367704
+Epoch: 188, Train Loss: 9.0217, Train RMSE: 15.1720, Train MAPE: 10.9495, Train WMAPE: 0.0812, 
+Epoch: 188, Valid Loss: 12.0417, Valid RMSE: 17.6928, Valid MAPE: 0.1563, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 8.9268, Train RMSE: 14.8173, Train MAPE: 2.8459, Train WMAPE: 0.0790
+Epoch: 189, Training Time: 0.1486 secs
+Epoch: 189, Inference Time: 0.2954 secs
+[SPLIT_LOSS] epoch=189 real_mae=8.905658 synthetic_mae=9.570560
+Epoch: 189, Train Loss: 8.9366, Train RMSE: 15.1455, Train MAPE: 10.1863, Train WMAPE: 0.0795, 
+Epoch: 189, Valid Loss: 12.0495, Valid RMSE: 17.6920, Valid MAPE: 0.1570, Valid WMAPE: 0.1301
+Iter: 000, Train Loss: 8.9121, Train RMSE: 15.2649, Train MAPE: 24.5565, Train WMAPE: 0.0875
+Epoch: 190, Training Time: 0.1490 secs
+Epoch: 190, Inference Time: 0.3242 secs
+[SPLIT_LOSS] epoch=190 real_mae=8.570207 synthetic_mae=9.491148
+Epoch: 190, Train Loss: 8.6357, Train RMSE: 15.0326, Train MAPE: 10.9825, Train WMAPE: 0.0831, 
+Epoch: 190, Valid Loss: 12.0228, Valid RMSE: 17.6506, Valid MAPE: 0.1571, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 10.0307, Train RMSE: 16.3801, Train MAPE: 9.1915, Train WMAPE: 0.0764
+Epoch: 191, Training Time: 0.1487 secs
+Epoch: 191, Inference Time: 0.2934 secs
+[SPLIT_LOSS] epoch=191 real_mae=8.671275 synthetic_mae=8.940970
+Epoch: 191, Train Loss: 8.6977, Train RMSE: 14.8432, Train MAPE: 9.6354, Train WMAPE: 0.0789, 
+Epoch: 191, Valid Loss: 12.0387, Valid RMSE: 17.6797, Valid MAPE: 0.1566, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 8.2680, Train RMSE: 12.7879, Train MAPE: 18.6534, Train WMAPE: 0.0703
+Epoch: 192, Training Time: 0.1472 secs
+Epoch: 192, Inference Time: 0.3046 secs
+[SPLIT_LOSS] epoch=192 real_mae=8.657141 synthetic_mae=9.455043
+Epoch: 192, Train Loss: 8.7336, Train RMSE: 15.1546, Train MAPE: 10.9160, Train WMAPE: 0.0821, 
+Epoch: 192, Valid Loss: 12.0313, Valid RMSE: 17.6668, Valid MAPE: 0.1568, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 7.9865, Train RMSE: 14.3840, Train MAPE: 9.6665, Train WMAPE: 0.0888
+Epoch: 193, Training Time: 0.1485 secs
+Epoch: 193, Inference Time: 0.2835 secs
+[SPLIT_LOSS] epoch=193 real_mae=8.429619 synthetic_mae=8.278092
+Epoch: 193, Train Loss: 8.4246, Train RMSE: 14.1732, Train MAPE: 8.9627, Train WMAPE: 0.0765, 
+Epoch: 193, Valid Loss: 12.0464, Valid RMSE: 17.6787, Valid MAPE: 0.1569, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 8.3503, Train RMSE: 16.0772, Train MAPE: 12.6140, Train WMAPE: 0.0938
+Epoch: 194, Training Time: 0.1517 secs
+Epoch: 194, Inference Time: 0.2981 secs
+[SPLIT_LOSS] epoch=194 real_mae=8.569923 synthetic_mae=9.499004
+Epoch: 194, Train Loss: 8.6564, Train RMSE: 14.9747, Train MAPE: 11.4222, Train WMAPE: 0.0798, 
+Epoch: 194, Valid Loss: 12.0261, Valid RMSE: 17.6588, Valid MAPE: 0.1561, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 9.0363, Train RMSE: 14.5891, Train MAPE: 17.3496, Train WMAPE: 0.0864
+Epoch: 195, Training Time: 0.1473 secs
+Epoch: 195, Inference Time: 0.2788 secs
+[SPLIT_LOSS] epoch=195 real_mae=8.852761 synthetic_mae=9.074482
+Epoch: 195, Train Loss: 8.8574, Train RMSE: 14.9981, Train MAPE: 9.5911, Train WMAPE: 0.0793, 
+Epoch: 195, Valid Loss: 12.0325, Valid RMSE: 17.6586, Valid MAPE: 0.1569, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 8.3890, Train RMSE: 13.4221, Train MAPE: 4.5674, Train WMAPE: 0.0734
+Epoch: 196, Training Time: 0.1465 secs
+Epoch: 196, Inference Time: 0.2982 secs
+[SPLIT_LOSS] epoch=196 real_mae=8.478926 synthetic_mae=9.297884
+Epoch: 196, Train Loss: 8.5406, Train RMSE: 14.7681, Train MAPE: 10.3676, Train WMAPE: 0.0813, 
+Epoch: 196, Valid Loss: 12.0451, Valid RMSE: 17.6854, Valid MAPE: 0.1577, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 7.9852, Train RMSE: 14.8493, Train MAPE: 18.4083, Train WMAPE: 0.0776
+Epoch: 197, Training Time: 0.1495 secs
+Epoch: 197, Inference Time: 0.2920 secs
+[SPLIT_LOSS] epoch=197 real_mae=8.497569 synthetic_mae=9.645032
+Epoch: 197, Train Loss: 8.5845, Train RMSE: 14.7928, Train MAPE: 10.8145, Train WMAPE: 0.0808, 
+Epoch: 197, Valid Loss: 12.0656, Valid RMSE: 17.7185, Valid MAPE: 0.1564, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 9.5794, Train RMSE: 15.7846, Train MAPE: 19.5720, Train WMAPE: 0.0877
+Epoch: 198, Training Time: 0.1458 secs
+Epoch: 198, Inference Time: 0.2895 secs
+[SPLIT_LOSS] epoch=198 real_mae=8.610491 synthetic_mae=9.280626
+Epoch: 198, Train Loss: 8.6720, Train RMSE: 14.9944, Train MAPE: 10.2310, Train WMAPE: 0.0806, 
+Epoch: 198, Valid Loss: 12.0358, Valid RMSE: 17.6680, Valid MAPE: 0.1569, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 9.0962, Train RMSE: 14.6662, Train MAPE: 8.8147, Train WMAPE: 0.0736
+Epoch: 199, Training Time: 0.1466 secs
+Epoch: 199, Inference Time: 0.2905 secs
+[SPLIT_LOSS] epoch=199 real_mae=8.721814 synthetic_mae=8.975455
+Epoch: 199, Train Loss: 8.7276, Train RMSE: 14.8403, Train MAPE: 10.1258, Train WMAPE: 0.0810, 
+Epoch: 199, Valid Loss: 12.0654, Valid RMSE: 17.7163, Valid MAPE: 0.1569, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 10.3048, Train RMSE: 16.0230, Train MAPE: 6.2105, Train WMAPE: 0.0754
+Epoch: 200, Training Time: 0.1459 secs
+Epoch: 200, Inference Time: 0.2743 secs
+[SPLIT_LOSS] epoch=200 real_mae=8.208854 synthetic_mae=9.039704
+Epoch: 200, Train Loss: 8.2719, Train RMSE: 14.3656, Train MAPE: 10.6760, Train WMAPE: 0.0826, 
+Epoch: 200, Valid Loss: 12.0460, Valid RMSE: 17.6793, Valid MAPE: 0.1568, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 8.8484, Train RMSE: 15.3690, Train MAPE: 9.7838, Train WMAPE: 0.0826
+Epoch: 201, Training Time: 0.1510 secs
+Epoch: 201, Inference Time: 0.2921 secs
+[SPLIT_LOSS] epoch=201 real_mae=8.620637 synthetic_mae=9.628157
+Epoch: 201, Train Loss: 8.6931, Train RMSE: 15.0269, Train MAPE: 10.6974, Train WMAPE: 0.0813, 
+Epoch: 201, Valid Loss: 12.0370, Valid RMSE: 17.6600, Valid MAPE: 0.1575, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 8.6836, Train RMSE: 15.2101, Train MAPE: 5.2204, Train WMAPE: 0.0787
+Epoch: 202, Training Time: 0.1496 secs
+Epoch: 202, Inference Time: 0.2949 secs
+[SPLIT_LOSS] epoch=202 real_mae=8.836412 synthetic_mae=9.338085
+Epoch: 202, Train Loss: 8.8951, Train RMSE: 15.2408, Train MAPE: 11.9330, Train WMAPE: 0.0823, 
+Epoch: 202, Valid Loss: 12.0425, Valid RMSE: 17.6748, Valid MAPE: 0.1567, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 7.7997, Train RMSE: 12.2946, Train MAPE: 5.0797, Train WMAPE: 0.0699
+Epoch: 203, Training Time: 0.1526 secs
+Epoch: 203, Inference Time: 0.2801 secs
+[SPLIT_LOSS] epoch=203 real_mae=8.551515 synthetic_mae=8.771117
+Epoch: 203, Train Loss: 8.5575, Train RMSE: 14.3639, Train MAPE: 9.9386, Train WMAPE: 0.0790, 
+Epoch: 203, Valid Loss: 12.0755, Valid RMSE: 17.7110, Valid MAPE: 0.1571, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 8.3303, Train RMSE: 14.1888, Train MAPE: 7.8643, Train WMAPE: 0.0809
+Epoch: 204, Training Time: 0.1478 secs
+Epoch: 204, Inference Time: 0.2871 secs
+[SPLIT_LOSS] epoch=204 real_mae=8.217364 synthetic_mae=9.293376
+Epoch: 204, Train Loss: 8.3130, Train RMSE: 14.7133, Train MAPE: 10.4808, Train WMAPE: 0.0835, 
+Epoch: 204, Valid Loss: 12.0562, Valid RMSE: 17.6936, Valid MAPE: 0.1568, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 8.4995, Train RMSE: 15.8661, Train MAPE: 12.9975, Train WMAPE: 0.0920
+Epoch: 205, Training Time: 0.1469 secs
+Epoch: 205, Inference Time: 0.2979 secs
+[SPLIT_LOSS] epoch=205 real_mae=8.321233 synthetic_mae=9.412820
+Epoch: 205, Train Loss: 8.4066, Train RMSE: 14.7767, Train MAPE: 11.3007, Train WMAPE: 0.0817, 
+Epoch: 205, Valid Loss: 12.0399, Valid RMSE: 17.6714, Valid MAPE: 0.1572, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 7.0249, Train RMSE: 12.2801, Train MAPE: 4.7633, Train WMAPE: 0.0722
+Epoch: 206, Training Time: 0.1460 secs
+Epoch: 206, Inference Time: 0.3015 secs
+[SPLIT_LOSS] epoch=206 real_mae=8.411498 synthetic_mae=10.188665
+Epoch: 206, Train Loss: 8.5127, Train RMSE: 15.0555, Train MAPE: 11.6399, Train WMAPE: 0.0827, 
+Epoch: 206, Valid Loss: 12.0545, Valid RMSE: 17.6942, Valid MAPE: 0.1572, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 7.9986, Train RMSE: 15.2779, Train MAPE: 3.7440, Train WMAPE: 0.0895
+Epoch: 207, Training Time: 0.1472 secs
+Epoch: 207, Inference Time: 0.2827 secs
+[SPLIT_LOSS] epoch=207 real_mae=8.550176 synthetic_mae=9.681584
+Epoch: 207, Train Loss: 8.6526, Train RMSE: 15.1977, Train MAPE: 12.4149, Train WMAPE: 0.0846, 
+Epoch: 207, Valid Loss: 12.0702, Valid RMSE: 17.7138, Valid MAPE: 0.1577, Valid WMAPE: 0.1301
+Iter: 000, Train Loss: 10.1623, Train RMSE: 16.5506, Train MAPE: 0.1401, Train WMAPE: 0.0784
+Epoch: 208, Training Time: 0.1500 secs
+Epoch: 208, Inference Time: 0.2983 secs
+[SPLIT_LOSS] epoch=208 real_mae=8.847401 synthetic_mae=8.922985
+Epoch: 208, Train Loss: 8.8500, Train RMSE: 14.8350, Train MAPE: 10.8951, Train WMAPE: 0.0779, 
+Epoch: 208, Valid Loss: 12.0659, Valid RMSE: 17.7205, Valid MAPE: 0.1568, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 7.8890, Train RMSE: 13.3717, Train MAPE: 7.6233, Train WMAPE: 0.0755
+Epoch: 209, Training Time: 0.1490 secs
+Epoch: 209, Inference Time: 0.2842 secs
+[SPLIT_LOSS] epoch=209 real_mae=8.676981 synthetic_mae=8.961546
+Epoch: 209, Train Loss: 8.7270, Train RMSE: 15.0028, Train MAPE: 9.6970, Train WMAPE: 0.0805, 
+Epoch: 209, Valid Loss: 12.0104, Valid RMSE: 17.6408, Valid MAPE: 0.1573, Valid WMAPE: 0.1296
+Iter: 000, Train Loss: 9.5653, Train RMSE: 15.2237, Train MAPE: 7.4260, Train WMAPE: 0.0678
+Epoch: 210, Training Time: 0.1472 secs
+Epoch: 210, Inference Time: 0.2857 secs
+[SPLIT_LOSS] epoch=210 real_mae=8.611328 synthetic_mae=9.768136
+Epoch: 210, Train Loss: 8.6997, Train RMSE: 15.0543, Train MAPE: 10.7781, Train WMAPE: 0.0797, 
+Epoch: 210, Valid Loss: 12.0326, Valid RMSE: 17.6768, Valid MAPE: 0.1569, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 8.8722, Train RMSE: 15.8099, Train MAPE: 4.0261, Train WMAPE: 0.0848
+Epoch: 211, Training Time: 0.1519 secs
+Epoch: 211, Inference Time: 0.2898 secs
+[SPLIT_LOSS] epoch=211 real_mae=8.538430 synthetic_mae=9.848917
+Epoch: 211, Train Loss: 8.6221, Train RMSE: 14.9670, Train MAPE: 11.0204, Train WMAPE: 0.0809, 
+Epoch: 211, Valid Loss: 12.0581, Valid RMSE: 17.7121, Valid MAPE: 0.1567, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 8.5491, Train RMSE: 14.6974, Train MAPE: 4.6938, Train WMAPE: 0.0809
+Epoch: 212, Training Time: 0.1475 secs
+Epoch: 212, Inference Time: 0.2971 secs
+[SPLIT_LOSS] epoch=212 real_mae=8.772015 synthetic_mae=9.058087
+Epoch: 212, Train Loss: 8.8136, Train RMSE: 14.8879, Train MAPE: 11.5490, Train WMAPE: 0.0796, 
+Epoch: 212, Valid Loss: 12.0342, Valid RMSE: 17.6746, Valid MAPE: 0.1571, Valid WMAPE: 0.1296
+Iter: 000, Train Loss: 7.7319, Train RMSE: 12.2671, Train MAPE: 4.8455, Train WMAPE: 0.0775
+Epoch: 213, Training Time: 0.1515 secs
+Epoch: 213, Inference Time: 0.3103 secs
+[SPLIT_LOSS] epoch=213 real_mae=8.315933 synthetic_mae=9.374390
+Epoch: 213, Train Loss: 8.4056, Train RMSE: 14.5910, Train MAPE: 10.5493, Train WMAPE: 0.0819, 
+Epoch: 213, Valid Loss: 12.0364, Valid RMSE: 17.6629, Valid MAPE: 0.1571, Valid WMAPE: 0.1296
+Iter: 000, Train Loss: 9.3035, Train RMSE: 15.7489, Train MAPE: 9.8216, Train WMAPE: 0.0922
+Epoch: 214, Training Time: 0.1510 secs
+Epoch: 214, Inference Time: 0.3027 secs
+[SPLIT_LOSS] epoch=214 real_mae=8.674356 synthetic_mae=9.090203
+Epoch: 214, Train Loss: 8.7293, Train RMSE: 14.9137, Train MAPE: 10.6564, Train WMAPE: 0.0810, 
+Epoch: 214, Valid Loss: 12.0478, Valid RMSE: 17.6887, Valid MAPE: 0.1564, Valid WMAPE: 0.1297
+Iter: 000, Train Loss: 8.8664, Train RMSE: 13.4417, Train MAPE: 9.6623, Train WMAPE: 0.0723
+Epoch: 215, Training Time: 0.1499 secs
+Epoch: 215, Inference Time: 0.2893 secs
+[SPLIT_LOSS] epoch=215 real_mae=8.432368 synthetic_mae=8.584418
+Epoch: 215, Train Loss: 8.4399, Train RMSE: 14.3299, Train MAPE: 10.3651, Train WMAPE: 0.0790, 
+Epoch: 215, Valid Loss: 12.0504, Valid RMSE: 17.7008, Valid MAPE: 0.1569, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 7.6526, Train RMSE: 13.1008, Train MAPE: 4.0270, Train WMAPE: 0.0745
+Epoch: 216, Training Time: 0.1466 secs
+Epoch: 216, Inference Time: 0.2854 secs
+[SPLIT_LOSS] epoch=216 real_mae=8.686785 synthetic_mae=9.144453
+Epoch: 216, Train Loss: 8.7127, Train RMSE: 14.8977, Train MAPE: 9.2071, Train WMAPE: 0.0790, 
+Epoch: 216, Valid Loss: 12.0423, Valid RMSE: 17.6686, Valid MAPE: 0.1567, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 8.1726, Train RMSE: 13.8140, Train MAPE: 4.5692, Train WMAPE: 0.0792
+Epoch: 217, Training Time: 0.1494 secs
+Epoch: 217, Inference Time: 0.2961 secs
+[SPLIT_LOSS] epoch=217 real_mae=8.459441 synthetic_mae=9.188750
+Epoch: 217, Train Loss: 8.5355, Train RMSE: 14.7479, Train MAPE: 11.3054, Train WMAPE: 0.0805, 
+Epoch: 217, Valid Loss: 12.0447, Valid RMSE: 17.6734, Valid MAPE: 0.1571, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 10.1793, Train RMSE: 15.5848, Train MAPE: 14.2193, Train WMAPE: 0.0746
+Epoch: 218, Training Time: 0.1487 secs
+Epoch: 218, Inference Time: 0.2962 secs
+[SPLIT_LOSS] epoch=218 real_mae=8.799117 synthetic_mae=9.137331
+Epoch: 218, Train Loss: 8.8056, Train RMSE: 14.9194, Train MAPE: 9.1973, Train WMAPE: 0.0790, 
+Epoch: 218, Valid Loss: 12.0464, Valid RMSE: 17.6719, Valid MAPE: 0.1577, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 8.9894, Train RMSE: 14.7106, Train MAPE: 19.5894, Train WMAPE: 0.0851
+Epoch: 219, Training Time: 0.1470 secs
+Epoch: 219, Inference Time: 0.2780 secs
+[SPLIT_LOSS] epoch=219 real_mae=8.691442 synthetic_mae=9.300165
+Epoch: 219, Train Loss: 8.7292, Train RMSE: 14.9268, Train MAPE: 11.1081, Train WMAPE: 0.0792, 
+Epoch: 219, Valid Loss: 12.0586, Valid RMSE: 17.7054, Valid MAPE: 0.1565, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 8.2598, Train RMSE: 12.6096, Train MAPE: 4.1389, Train WMAPE: 0.0707
+Epoch: 220, Training Time: 0.1489 secs
+Epoch: 220, Inference Time: 0.2946 secs
+[SPLIT_LOSS] epoch=220 real_mae=8.414980 synthetic_mae=9.185624
+Epoch: 220, Train Loss: 8.4735, Train RMSE: 14.6450, Train MAPE: 9.5465, Train WMAPE: 0.0807, 
+Epoch: 220, Valid Loss: 12.0512, Valid RMSE: 17.6880, Valid MAPE: 0.1575, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 10.1510, Train RMSE: 17.2272, Train MAPE: 5.0710, Train WMAPE: 0.0810
+Epoch: 221, Training Time: 0.1491 secs
+Epoch: 221, Inference Time: 0.2972 secs
+[SPLIT_LOSS] epoch=221 real_mae=8.712336 synthetic_mae=9.398754
+Epoch: 221, Train Loss: 8.7558, Train RMSE: 15.1065, Train MAPE: 10.5521, Train WMAPE: 0.0809, 
+Epoch: 221, Valid Loss: 12.0304, Valid RMSE: 17.6656, Valid MAPE: 0.1560, Valid WMAPE: 0.1295
+Iter: 000, Train Loss: 8.3742, Train RMSE: 15.8752, Train MAPE: 7.1403, Train WMAPE: 0.0852
+Epoch: 222, Training Time: 0.1454 secs
+Epoch: 222, Inference Time: 0.2890 secs
+[SPLIT_LOSS] epoch=222 real_mae=8.711584 synthetic_mae=9.466465
+Epoch: 222, Train Loss: 8.7707, Train RMSE: 15.0824, Train MAPE: 10.9013, Train WMAPE: 0.0813, 
+Epoch: 222, Valid Loss: 12.0662, Valid RMSE: 17.7209, Valid MAPE: 0.1567, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 9.1701, Train RMSE: 14.7756, Train MAPE: 22.9294, Train WMAPE: 0.0870
+Epoch: 223, Training Time: 0.1464 secs
+Epoch: 223, Inference Time: 0.2970 secs
+[SPLIT_LOSS] epoch=223 real_mae=8.625467 synthetic_mae=9.143865
+Epoch: 223, Train Loss: 8.6938, Train RMSE: 15.0074, Train MAPE: 12.0292, Train WMAPE: 0.0811, 
+Epoch: 223, Valid Loss: 12.0297, Valid RMSE: 17.6596, Valid MAPE: 0.1564, Valid WMAPE: 0.1296
+Iter: 000, Train Loss: 8.4380, Train RMSE: 13.7820, Train MAPE: 6.0298, Train WMAPE: 0.0716
+Epoch: 224, Training Time: 0.1496 secs
+Epoch: 224, Inference Time: 0.2971 secs
+[SPLIT_LOSS] epoch=224 real_mae=8.749622 synthetic_mae=9.485231
+Epoch: 224, Train Loss: 8.7904, Train RMSE: 15.0410, Train MAPE: 10.4447, Train WMAPE: 0.0808, 
+Epoch: 224, Valid Loss: 12.0331, Valid RMSE: 17.6722, Valid MAPE: 0.1565, Valid WMAPE: 0.1297
+Iter: 000, Train Loss: 9.5371, Train RMSE: 16.0766, Train MAPE: 11.4427, Train WMAPE: 0.0756
+Epoch: 225, Training Time: 0.1489 secs
+Epoch: 225, Inference Time: 0.3009 secs
+[SPLIT_LOSS] epoch=225 real_mae=8.478966 synthetic_mae=9.035965
+Epoch: 225, Train Loss: 8.5183, Train RMSE: 14.4934, Train MAPE: 9.8922, Train WMAPE: 0.0813, 
+Epoch: 225, Valid Loss: 12.0567, Valid RMSE: 17.6992, Valid MAPE: 0.1568, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 10.6180, Train RMSE: 15.9512, Train MAPE: 6.0850, Train WMAPE: 0.0684
+Epoch: 226, Training Time: 0.1509 secs
+Epoch: 226, Inference Time: 0.2909 secs
+[SPLIT_LOSS] epoch=226 real_mae=8.254468 synthetic_mae=9.307854
+Epoch: 226, Train Loss: 8.3546, Train RMSE: 14.5582, Train MAPE: 11.0450, Train WMAPE: 0.0807, 
+Epoch: 226, Valid Loss: 12.0797, Valid RMSE: 17.7368, Valid MAPE: 0.1568, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 8.6467, Train RMSE: 15.5627, Train MAPE: 19.0621, Train WMAPE: 0.0796
+Epoch: 227, Training Time: 0.1482 secs
+Epoch: 227, Inference Time: 0.3027 secs
+[SPLIT_LOSS] epoch=227 real_mae=8.344733 synthetic_mae=8.655993
+Epoch: 227, Train Loss: 8.3717, Train RMSE: 14.3264, Train MAPE: 10.5317, Train WMAPE: 0.0806, 
+Epoch: 227, Valid Loss: 12.0641, Valid RMSE: 17.7065, Valid MAPE: 0.1574, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 8.6229, Train RMSE: 14.4934, Train MAPE: 8.1696, Train WMAPE: 0.0827
+Epoch: 228, Training Time: 0.1492 secs
+Epoch: 228, Inference Time: 0.2840 secs
+[SPLIT_LOSS] epoch=228 real_mae=8.636628 synthetic_mae=8.612828
+Epoch: 228, Train Loss: 8.6422, Train RMSE: 14.6545, Train MAPE: 9.8347, Train WMAPE: 0.0776, 
+Epoch: 228, Valid Loss: 12.0605, Valid RMSE: 17.7045, Valid MAPE: 0.1573, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 8.6425, Train RMSE: 14.1244, Train MAPE: 6.2278, Train WMAPE: 0.0820
+Epoch: 229, Training Time: 0.1476 secs
+Epoch: 229, Inference Time: 0.3053 secs
+[SPLIT_LOSS] epoch=229 real_mae=8.599721 synthetic_mae=9.273576
+Epoch: 229, Train Loss: 8.6463, Train RMSE: 14.8484, Train MAPE: 10.1467, Train WMAPE: 0.0799, 
+Epoch: 229, Valid Loss: 12.0686, Valid RMSE: 17.7214, Valid MAPE: 0.1569, Valid WMAPE: 0.1301
+Iter: 000, Train Loss: 8.0120, Train RMSE: 14.3976, Train MAPE: 6.6466, Train WMAPE: 0.0800
+Epoch: 230, Training Time: 0.1468 secs
+Epoch: 230, Inference Time: 0.2852 secs
+[SPLIT_LOSS] epoch=230 real_mae=8.307138 synthetic_mae=10.107693
+Epoch: 230, Train Loss: 8.4343, Train RMSE: 14.8933, Train MAPE: 12.7608, Train WMAPE: 0.0834, 
+Epoch: 230, Valid Loss: 12.0632, Valid RMSE: 17.7085, Valid MAPE: 0.1567, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 6.5171, Train RMSE: 11.4299, Train MAPE: 5.7943, Train WMAPE: 0.0817
+Epoch: 231, Training Time: 0.1602 secs
+Epoch: 231, Inference Time: 0.2981 secs
+[SPLIT_LOSS] epoch=231 real_mae=8.491458 synthetic_mae=9.477028
+Epoch: 231, Train Loss: 8.5532, Train RMSE: 14.8224, Train MAPE: 10.1628, Train WMAPE: 0.0811, 
+Epoch: 231, Valid Loss: 12.0712, Valid RMSE: 17.7245, Valid MAPE: 0.1569, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 8.8785, Train RMSE: 14.0984, Train MAPE: 10.5254, Train WMAPE: 0.0651
+Epoch: 232, Training Time: 0.1451 secs
+Epoch: 232, Inference Time: 0.2941 secs
+[SPLIT_LOSS] epoch=232 real_mae=8.338884 synthetic_mae=8.865259
+Epoch: 232, Train Loss: 8.3850, Train RMSE: 14.4243, Train MAPE: 10.7499, Train WMAPE: 0.0804, 
+Epoch: 232, Valid Loss: 12.0334, Valid RMSE: 17.6618, Valid MAPE: 0.1566, Valid WMAPE: 0.1296
+Iter: 000, Train Loss: 8.5254, Train RMSE: 13.5417, Train MAPE: 11.9077, Train WMAPE: 0.0891
+Epoch: 233, Training Time: 0.1466 secs
+Epoch: 233, Inference Time: 0.2876 secs
+[SPLIT_LOSS] epoch=233 real_mae=8.239196 synthetic_mae=8.956626
+Epoch: 233, Train Loss: 8.3126, Train RMSE: 14.3792, Train MAPE: 10.1699, Train WMAPE: 0.0795, 
+Epoch: 233, Valid Loss: 12.0407, Valid RMSE: 17.6738, Valid MAPE: 0.1572, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 7.7140, Train RMSE: 12.4152, Train MAPE: 4.5297, Train WMAPE: 0.0607
+Epoch: 234, Training Time: 0.1486 secs
+Epoch: 234, Inference Time: 0.2992 secs
+[SPLIT_LOSS] epoch=234 real_mae=8.677253 synthetic_mae=9.474668
+Epoch: 234, Train Loss: 8.7347, Train RMSE: 14.9100, Train MAPE: 11.0178, Train WMAPE: 0.0803, 
+Epoch: 234, Valid Loss: 12.0587, Valid RMSE: 17.7052, Valid MAPE: 0.1570, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 7.0554, Train RMSE: 11.8219, Train MAPE: 6.8279, Train WMAPE: 0.0663
+Epoch: 235, Training Time: 0.1485 secs
+Epoch: 235, Inference Time: 0.3016 secs
+[SPLIT_LOSS] epoch=235 real_mae=8.447363 synthetic_mae=9.145527
+Epoch: 235, Train Loss: 8.5055, Train RMSE: 14.6376, Train MAPE: 10.6659, Train WMAPE: 0.0814, 
+Epoch: 235, Valid Loss: 12.0756, Valid RMSE: 17.7336, Valid MAPE: 0.1568, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 9.1904, Train RMSE: 15.9329, Train MAPE: 20.7457, Train WMAPE: 0.0806
+Epoch: 236, Training Time: 0.1513 secs
+Epoch: 236, Inference Time: 0.3008 secs
+[SPLIT_LOSS] epoch=236 real_mae=8.566523 synthetic_mae=9.708128
+Epoch: 236, Train Loss: 8.6355, Train RMSE: 15.0030, Train MAPE: 10.9383, Train WMAPE: 0.0795, 
+Epoch: 236, Valid Loss: 12.0681, Valid RMSE: 17.7194, Valid MAPE: 0.1561, Valid WMAPE: 0.1297
+Iter: 000, Train Loss: 6.9056, Train RMSE: 12.5514, Train MAPE: 11.4656, Train WMAPE: 0.0778
+Epoch: 237, Training Time: 0.1531 secs
+Epoch: 237, Inference Time: 0.2805 secs
+[SPLIT_LOSS] epoch=237 real_mae=8.350421 synthetic_mae=8.806224
+Epoch: 237, Train Loss: 8.3858, Train RMSE: 14.2901, Train MAPE: 9.6336, Train WMAPE: 0.0792, 
+Epoch: 237, Valid Loss: 12.0625, Valid RMSE: 17.7099, Valid MAPE: 0.1564, Valid WMAPE: 0.1297
+Iter: 000, Train Loss: 8.4593, Train RMSE: 13.4997, Train MAPE: 12.5532, Train WMAPE: 0.0772
+Epoch: 238, Training Time: 0.1487 secs
+Epoch: 238, Inference Time: 0.2870 secs
+[SPLIT_LOSS] epoch=238 real_mae=8.522473 synthetic_mae=10.049137
+Epoch: 238, Train Loss: 8.6154, Train RMSE: 15.2041, Train MAPE: 11.2250, Train WMAPE: 0.0816, 
+Epoch: 238, Valid Loss: 12.0688, Valid RMSE: 17.7146, Valid MAPE: 0.1567, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 9.4117, Train RMSE: 15.2967, Train MAPE: 15.2227, Train WMAPE: 0.0806
+Epoch: 239, Training Time: 0.1482 secs
+Epoch: 239, Inference Time: 0.2709 secs
+[SPLIT_LOSS] epoch=239 real_mae=8.440355 synthetic_mae=9.382809
+Epoch: 239, Train Loss: 8.5172, Train RMSE: 14.7905, Train MAPE: 11.0060, Train WMAPE: 0.0781, 
+Epoch: 239, Valid Loss: 12.0724, Valid RMSE: 17.7193, Valid MAPE: 0.1575, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 8.6539, Train RMSE: 13.3454, Train MAPE: 7.2835, Train WMAPE: 0.0569
+Epoch: 240, Training Time: 0.1469 secs
+Epoch: 240, Inference Time: 0.2953 secs
+[SPLIT_LOSS] epoch=240 real_mae=8.388436 synthetic_mae=9.126114
+Epoch: 240, Train Loss: 8.4715, Train RMSE: 14.5822, Train MAPE: 9.3297, Train WMAPE: 0.0802, 
+Epoch: 240, Valid Loss: 12.0652, Valid RMSE: 17.7247, Valid MAPE: 0.1564, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 8.6491, Train RMSE: 16.7286, Train MAPE: 16.6346, Train WMAPE: 0.0968
+Epoch: 241, Training Time: 0.1504 secs
+Epoch: 241, Inference Time: 0.3002 secs
+[SPLIT_LOSS] epoch=241 real_mae=8.394433 synthetic_mae=9.386747
+Epoch: 241, Train Loss: 8.4797, Train RMSE: 14.7828, Train MAPE: 11.7742, Train WMAPE: 0.0798, 
+Epoch: 241, Valid Loss: 12.0592, Valid RMSE: 17.7131, Valid MAPE: 0.1566, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 9.6491, Train RMSE: 15.8685, Train MAPE: 10.0520, Train WMAPE: 0.0742
+Epoch: 242, Training Time: 0.1511 secs
+Epoch: 242, Inference Time: 0.2797 secs
+[SPLIT_LOSS] epoch=242 real_mae=8.464551 synthetic_mae=8.818639
+Epoch: 242, Train Loss: 8.5186, Train RMSE: 14.4958, Train MAPE: 10.0370, Train WMAPE: 0.0780, 
+Epoch: 242, Valid Loss: 12.0593, Valid RMSE: 17.7129, Valid MAPE: 0.1562, Valid WMAPE: 0.1297
+Iter: 000, Train Loss: 7.8647, Train RMSE: 13.8820, Train MAPE: 14.5287, Train WMAPE: 0.0866
+Epoch: 243, Training Time: 0.1496 secs
+Epoch: 243, Inference Time: 0.2858 secs
+[SPLIT_LOSS] epoch=243 real_mae=8.645907 synthetic_mae=8.875068
+Epoch: 243, Train Loss: 8.6764, Train RMSE: 14.7043, Train MAPE: 10.2573, Train WMAPE: 0.0801, 
+Epoch: 243, Valid Loss: 12.0759, Valid RMSE: 17.7272, Valid MAPE: 0.1574, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 8.5800, Train RMSE: 14.3519, Train MAPE: 11.8209, Train WMAPE: 0.0767
+Epoch: 244, Training Time: 0.1483 secs
+Epoch: 244, Inference Time: 0.2848 secs
+[SPLIT_LOSS] epoch=244 real_mae=8.451017 synthetic_mae=8.806369
+Epoch: 244, Train Loss: 8.4759, Train RMSE: 14.5480, Train MAPE: 9.7505, Train WMAPE: 0.0805, 
+Epoch: 244, Valid Loss: 12.0851, Valid RMSE: 17.7542, Valid MAPE: 0.1559, Valid WMAPE: 0.1297
+Iter: 000, Train Loss: 6.8892, Train RMSE: 12.3311, Train MAPE: 17.6196, Train WMAPE: 0.0796
+Epoch: 245, Training Time: 0.1475 secs
+Epoch: 245, Inference Time: 0.2976 secs
+[SPLIT_LOSS] epoch=245 real_mae=8.325155 synthetic_mae=9.164661
+Epoch: 245, Train Loss: 8.4005, Train RMSE: 14.6346, Train MAPE: 10.7849, Train WMAPE: 0.0790, 
+Epoch: 245, Valid Loss: 12.0764, Valid RMSE: 17.7172, Valid MAPE: 0.1579, Valid WMAPE: 0.1302
+Iter: 000, Train Loss: 6.8028, Train RMSE: 12.5443, Train MAPE: 4.5168, Train WMAPE: 0.0855
+Epoch: 246, Training Time: 0.1497 secs
+Epoch: 246, Inference Time: 0.3069 secs
+[SPLIT_LOSS] epoch=246 real_mae=8.353483 synthetic_mae=9.162729
+Epoch: 246, Train Loss: 8.4064, Train RMSE: 14.5995, Train MAPE: 10.6366, Train WMAPE: 0.0798, 
+Epoch: 246, Valid Loss: 12.0470, Valid RMSE: 17.6987, Valid MAPE: 0.1558, Valid WMAPE: 0.1296
+Iter: 000, Train Loss: 8.2572, Train RMSE: 13.6634, Train MAPE: 10.2675, Train WMAPE: 0.0696
+Epoch: 247, Training Time: 0.1483 secs
+Epoch: 247, Inference Time: 0.2959 secs
+[SPLIT_LOSS] epoch=247 real_mae=8.694636 synthetic_mae=9.063649
+Epoch: 247, Train Loss: 8.7052, Train RMSE: 14.6827, Train MAPE: 9.2933, Train WMAPE: 0.0787, 
+Epoch: 247, Valid Loss: 12.0560, Valid RMSE: 17.7073, Valid MAPE: 0.1560, Valid WMAPE: 0.1296
+Iter: 000, Train Loss: 7.4438, Train RMSE: 13.7629, Train MAPE: 11.5726, Train WMAPE: 0.0896
+Epoch: 248, Training Time: 0.1470 secs
+Epoch: 248, Inference Time: 0.2887 secs
+[SPLIT_LOSS] epoch=248 real_mae=8.123525 synthetic_mae=9.632717
+Epoch: 248, Train Loss: 8.2217, Train RMSE: 14.4959, Train MAPE: 11.6590, Train WMAPE: 0.0808, 
+Epoch: 248, Valid Loss: 12.0530, Valid RMSE: 17.6892, Valid MAPE: 0.1577, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 10.2009, Train RMSE: 16.1775, Train MAPE: 17.1936, Train WMAPE: 0.0722
+Epoch: 249, Training Time: 0.1452 secs
+Epoch: 249, Inference Time: 0.2929 secs
+[SPLIT_LOSS] epoch=249 real_mae=8.338592 synthetic_mae=9.122604
+Epoch: 249, Train Loss: 8.3899, Train RMSE: 14.5383, Train MAPE: 10.7204, Train WMAPE: 0.0799, 
+Epoch: 249, Valid Loss: 12.0621, Valid RMSE: 17.7053, Valid MAPE: 0.1564, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 9.6081, Train RMSE: 15.2603, Train MAPE: 13.0103, Train WMAPE: 0.0730
+Epoch: 250, Training Time: 0.1475 secs
+Epoch: 250, Inference Time: 0.2943 secs
+[SPLIT_LOSS] epoch=250 real_mae=8.630681 synthetic_mae=8.824118
+Epoch: 250, Train Loss: 8.6630, Train RMSE: 14.7734, Train MAPE: 10.3602, Train WMAPE: 0.0773, 
+Epoch: 250, Valid Loss: 12.0568, Valid RMSE: 17.7051, Valid MAPE: 0.1571, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 7.2535, Train RMSE: 12.6321, Train MAPE: 3.9094, Train WMAPE: 0.0807
+Epoch: 251, Training Time: 0.1517 secs
+Epoch: 251, Inference Time: 0.3005 secs
+[SPLIT_LOSS] epoch=251 real_mae=8.121438 synthetic_mae=9.061659
+Epoch: 251, Train Loss: 8.1918, Train RMSE: 14.2667, Train MAPE: 9.8985, Train WMAPE: 0.0810, 
+Epoch: 251, Valid Loss: 12.0453, Valid RMSE: 17.6952, Valid MAPE: 0.1563, Valid WMAPE: 0.1297
+Iter: 000, Train Loss: 11.2280, Train RMSE: 17.8919, Train MAPE: 27.7470, Train WMAPE: 0.0920
+Epoch: 252, Training Time: 0.1487 secs
+Epoch: 252, Inference Time: 0.2951 secs
+[SPLIT_LOSS] epoch=252 real_mae=8.555605 synthetic_mae=9.910667
+Epoch: 252, Train Loss: 8.6951, Train RMSE: 15.1777, Train MAPE: 12.3292, Train WMAPE: 0.0812, 
+Epoch: 252, Valid Loss: 12.0695, Valid RMSE: 17.7282, Valid MAPE: 0.1571, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 6.8146, Train RMSE: 12.0675, Train MAPE: 2.8030, Train WMAPE: 0.0750
+Epoch: 253, Training Time: 0.1475 secs
+Epoch: 253, Inference Time: 0.2802 secs
+[SPLIT_LOSS] epoch=253 real_mae=8.164865 synthetic_mae=9.009997
+Epoch: 253, Train Loss: 8.2256, Train RMSE: 14.2582, Train MAPE: 11.0608, Train WMAPE: 0.0811, 
+Epoch: 253, Valid Loss: 12.0611, Valid RMSE: 17.7249, Valid MAPE: 0.1567, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 5.7205, Train RMSE: 9.8379, Train MAPE: 3.3645, Train WMAPE: 0.0861
+Epoch: 254, Training Time: 0.1492 secs
+Epoch: 254, Inference Time: 0.3078 secs
+[SPLIT_LOSS] epoch=254 real_mae=8.198243 synthetic_mae=9.247538
+Epoch: 254, Train Loss: 8.2725, Train RMSE: 14.3817, Train MAPE: 11.3926, Train WMAPE: 0.0809, 
+Epoch: 254, Valid Loss: 12.0506, Valid RMSE: 17.7101, Valid MAPE: 0.1562, Valid WMAPE: 0.1297
+Iter: 000, Train Loss: 9.7293, Train RMSE: 18.9544, Train MAPE: 24.4887, Train WMAPE: 0.0912
+Epoch: 255, Training Time: 0.1525 secs
+Epoch: 255, Inference Time: 0.2993 secs
+[SPLIT_LOSS] epoch=255 real_mae=8.403249 synthetic_mae=9.078189
+Epoch: 255, Train Loss: 8.4507, Train RMSE: 14.5128, Train MAPE: 9.9915, Train WMAPE: 0.0778, 
+Epoch: 255, Valid Loss: 12.0674, Valid RMSE: 17.7266, Valid MAPE: 0.1566, Valid WMAPE: 0.1297
+Iter: 000, Train Loss: 9.6036, Train RMSE: 16.4674, Train MAPE: 11.6159, Train WMAPE: 0.0811
+Epoch: 256, Training Time: 0.1462 secs
+Epoch: 256, Inference Time: 0.2954 secs
+[SPLIT_LOSS] epoch=256 real_mae=8.503210 synthetic_mae=9.254468
+Epoch: 256, Train Loss: 8.5532, Train RMSE: 14.8059, Train MAPE: 11.6022, Train WMAPE: 0.0804, 
+Epoch: 256, Valid Loss: 12.0909, Valid RMSE: 17.7469, Valid MAPE: 0.1573, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 7.2020, Train RMSE: 14.1289, Train MAPE: 11.0847, Train WMAPE: 0.0827
+Epoch: 257, Training Time: 0.1461 secs
+Epoch: 257, Inference Time: 0.2943 secs
+[SPLIT_LOSS] epoch=257 real_mae=8.292936 synthetic_mae=9.278699
+Epoch: 257, Train Loss: 8.3755, Train RMSE: 14.4449, Train MAPE: 9.3335, Train WMAPE: 0.0796, 
+Epoch: 257, Valid Loss: 12.0790, Valid RMSE: 17.7419, Valid MAPE: 0.1570, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 7.8294, Train RMSE: 12.9988, Train MAPE: 5.2613, Train WMAPE: 0.0697
+Epoch: 258, Training Time: 0.1484 secs
+Epoch: 258, Inference Time: 0.2864 secs
+[SPLIT_LOSS] epoch=258 real_mae=8.524860 synthetic_mae=9.258997
+Epoch: 258, Train Loss: 8.5955, Train RMSE: 14.6672, Train MAPE: 10.2851, Train WMAPE: 0.0783, 
+Epoch: 258, Valid Loss: 12.0719, Valid RMSE: 17.7366, Valid MAPE: 0.1569, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 8.5521, Train RMSE: 13.7028, Train MAPE: 3.0752, Train WMAPE: 0.0652
+Epoch: 259, Training Time: 0.1474 secs
+Epoch: 259, Inference Time: 0.2950 secs
+[SPLIT_LOSS] epoch=259 real_mae=8.361645 synthetic_mae=10.002014
+Epoch: 259, Train Loss: 8.5102, Train RMSE: 15.4165, Train MAPE: 11.7693, Train WMAPE: 0.0835, 
+Epoch: 259, Valid Loss: 12.0721, Valid RMSE: 17.7307, Valid MAPE: 0.1574, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 8.2319, Train RMSE: 14.2341, Train MAPE: 22.0012, Train WMAPE: 0.0866
+Epoch: 260, Training Time: 0.1503 secs
+Epoch: 260, Inference Time: 0.2856 secs
+[SPLIT_LOSS] epoch=260 real_mae=8.702854 synthetic_mae=8.943451
+Epoch: 260, Train Loss: 8.7158, Train RMSE: 14.7628, Train MAPE: 9.0066, Train WMAPE: 0.0768, 
+Epoch: 260, Valid Loss: 12.1057, Valid RMSE: 17.7814, Valid MAPE: 0.1569, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 7.7597, Train RMSE: 12.4777, Train MAPE: 12.0551, Train WMAPE: 0.0738
+Epoch: 261, Training Time: 0.1463 secs
+Epoch: 261, Inference Time: 0.2920 secs
+[SPLIT_LOSS] epoch=261 real_mae=8.291371 synthetic_mae=9.160216
+Epoch: 261, Train Loss: 8.3942, Train RMSE: 14.7566, Train MAPE: 10.1869, Train WMAPE: 0.0806, 
+Epoch: 261, Valid Loss: 12.0681, Valid RMSE: 17.7171, Valid MAPE: 0.1567, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 6.7774, Train RMSE: 11.3273, Train MAPE: 8.7756, Train WMAPE: 0.0812
+Epoch: 262, Training Time: 0.1539 secs
+Epoch: 262, Inference Time: 0.2964 secs
+[SPLIT_LOSS] epoch=262 real_mae=8.239349 synthetic_mae=9.311758
+Epoch: 262, Train Loss: 8.3321, Train RMSE: 14.5610, Train MAPE: 10.8404, Train WMAPE: 0.0799, 
+Epoch: 262, Valid Loss: 12.0790, Valid RMSE: 17.7364, Valid MAPE: 0.1566, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 9.8912, Train RMSE: 14.4430, Train MAPE: 7.8536, Train WMAPE: 0.0737
+Epoch: 263, Training Time: 0.1490 secs
+Epoch: 263, Inference Time: 0.2813 secs
+[SPLIT_LOSS] epoch=263 real_mae=8.569202 synthetic_mae=9.136649
+Epoch: 263, Train Loss: 8.6360, Train RMSE: 14.8163, Train MAPE: 10.3885, Train WMAPE: 0.0797, 
+Epoch: 263, Valid Loss: 12.0691, Valid RMSE: 17.7283, Valid MAPE: 0.1570, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 9.3269, Train RMSE: 15.9146, Train MAPE: 10.5297, Train WMAPE: 0.0746
+Epoch: 264, Training Time: 0.1477 secs
+Epoch: 264, Inference Time: 0.2905 secs
+[SPLIT_LOSS] epoch=264 real_mae=8.194622 synthetic_mae=9.382956
+Epoch: 264, Train Loss: 8.2782, Train RMSE: 14.4426, Train MAPE: 9.7666, Train WMAPE: 0.0809, 
+Epoch: 264, Valid Loss: 12.0833, Valid RMSE: 17.7516, Valid MAPE: 0.1564, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 7.9995, Train RMSE: 14.5701, Train MAPE: 10.1140, Train WMAPE: 0.0805
+Epoch: 265, Training Time: 0.1494 secs
+Epoch: 265, Inference Time: 0.2939 secs
+[SPLIT_LOSS] epoch=265 real_mae=8.116725 synthetic_mae=9.334502
+Epoch: 265, Train Loss: 8.2075, Train RMSE: 14.4803, Train MAPE: 10.5191, Train WMAPE: 0.0802, 
+Epoch: 265, Valid Loss: 12.0628, Valid RMSE: 17.7180, Valid MAPE: 0.1565, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 7.7676, Train RMSE: 13.6673, Train MAPE: 8.7138, Train WMAPE: 0.0964
+Epoch: 266, Training Time: 0.1493 secs
+Epoch: 266, Inference Time: 0.3007 secs
+[SPLIT_LOSS] epoch=266 real_mae=8.358746 synthetic_mae=9.064636
+Epoch: 266, Train Loss: 8.4232, Train RMSE: 14.7131, Train MAPE: 11.0201, Train WMAPE: 0.0794, 
+Epoch: 266, Valid Loss: 12.0574, Valid RMSE: 17.7037, Valid MAPE: 0.1566, Valid WMAPE: 0.1296
+Iter: 000, Train Loss: 9.0528, Train RMSE: 14.1497, Train MAPE: 15.0037, Train WMAPE: 0.0748
+Epoch: 267, Training Time: 0.1493 secs
+Epoch: 267, Inference Time: 0.2829 secs
+[SPLIT_LOSS] epoch=267 real_mae=8.261790 synthetic_mae=8.841924
+Epoch: 267, Train Loss: 8.2979, Train RMSE: 14.3313, Train MAPE: 10.2152, Train WMAPE: 0.0790, 
+Epoch: 267, Valid Loss: 12.0697, Valid RMSE: 17.7283, Valid MAPE: 0.1567, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 9.0016, Train RMSE: 14.0073, Train MAPE: 11.4944, Train WMAPE: 0.0692
+Epoch: 268, Training Time: 0.1478 secs
+Epoch: 268, Inference Time: 0.2885 secs
+[SPLIT_LOSS] epoch=268 real_mae=8.472746 synthetic_mae=8.872396
+Epoch: 268, Train Loss: 8.4850, Train RMSE: 14.2497, Train MAPE: 10.1325, Train WMAPE: 0.0770, 
+Epoch: 268, Valid Loss: 12.0807, Valid RMSE: 17.7349, Valid MAPE: 0.1571, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 8.5036, Train RMSE: 13.5557, Train MAPE: 15.4250, Train WMAPE: 0.0796
+Epoch: 269, Training Time: 0.1508 secs
+Epoch: 269, Inference Time: 0.3008 secs
+[SPLIT_LOSS] epoch=269 real_mae=8.336011 synthetic_mae=9.735824
+Epoch: 269, Train Loss: 8.4440, Train RMSE: 14.6962, Train MAPE: 11.7404, Train WMAPE: 0.0786, 
+Epoch: 269, Valid Loss: 12.0898, Valid RMSE: 17.7465, Valid MAPE: 0.1572, Valid WMAPE: 0.1301
+Iter: 000, Train Loss: 9.4372, Train RMSE: 15.2642, Train MAPE: 18.4415, Train WMAPE: 0.0766
+Epoch: 270, Training Time: 0.1475 secs
+Epoch: 270, Inference Time: 0.2913 secs
+[SPLIT_LOSS] epoch=270 real_mae=8.611512 synthetic_mae=8.787249
+Epoch: 270, Train Loss: 8.6227, Train RMSE: 14.6512, Train MAPE: 10.1337, Train WMAPE: 0.0786, 
+Epoch: 270, Valid Loss: 12.1014, Valid RMSE: 17.7650, Valid MAPE: 0.1572, Valid WMAPE: 0.1301
+Iter: 000, Train Loss: 9.3107, Train RMSE: 15.6248, Train MAPE: 6.8892, Train WMAPE: 0.0777
+Epoch: 271, Training Time: 0.1488 secs
+Epoch: 271, Inference Time: 0.2873 secs
+[SPLIT_LOSS] epoch=271 real_mae=8.343476 synthetic_mae=9.322439
+Epoch: 271, Train Loss: 8.4423, Train RMSE: 14.7061, Train MAPE: 11.5496, Train WMAPE: 0.0810, 
+Epoch: 271, Valid Loss: 12.0868, Valid RMSE: 17.7537, Valid MAPE: 0.1566, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 8.8254, Train RMSE: 14.3804, Train MAPE: 7.0519, Train WMAPE: 0.0664
+Epoch: 272, Training Time: 0.1468 secs
+Epoch: 272, Inference Time: 0.3073 secs
+[SPLIT_LOSS] epoch=272 real_mae=7.963445 synthetic_mae=8.878985
+Epoch: 272, Train Loss: 8.0440, Train RMSE: 13.9829, Train MAPE: 9.6128, Train WMAPE: 0.0782, 
+Epoch: 272, Valid Loss: 12.0570, Valid RMSE: 17.7156, Valid MAPE: 0.1559, Valid WMAPE: 0.1296
+Iter: 000, Train Loss: 7.8509, Train RMSE: 12.8263, Train MAPE: 10.5882, Train WMAPE: 0.0805
+Epoch: 273, Training Time: 0.1469 secs
+Epoch: 273, Inference Time: 0.2902 secs
+[SPLIT_LOSS] epoch=273 real_mae=7.970144 synthetic_mae=8.942276
+Epoch: 273, Train Loss: 8.0406, Train RMSE: 14.0221, Train MAPE: 10.8192, Train WMAPE: 0.0807, 
+Epoch: 273, Valid Loss: 12.0866, Valid RMSE: 17.7544, Valid MAPE: 0.1574, Valid WMAPE: 0.1301
+Iter: 000, Train Loss: 7.7603, Train RMSE: 13.9775, Train MAPE: 4.7682, Train WMAPE: 0.0745
+Epoch: 274, Training Time: 0.1458 secs
+Epoch: 274, Inference Time: 0.2979 secs
+[SPLIT_LOSS] epoch=274 real_mae=8.220533 synthetic_mae=9.265691
+Epoch: 274, Train Loss: 8.2994, Train RMSE: 14.5809, Train MAPE: 10.9180, Train WMAPE: 0.0796, 
+Epoch: 274, Valid Loss: 12.0871, Valid RMSE: 17.7452, Valid MAPE: 0.1569, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 8.1889, Train RMSE: 13.9746, Train MAPE: 12.4593, Train WMAPE: 0.0790
+Epoch: 275, Training Time: 0.1485 secs
+Epoch: 275, Inference Time: 0.2973 secs
+[SPLIT_LOSS] epoch=275 real_mae=8.247942 synthetic_mae=9.073936
+Epoch: 275, Train Loss: 8.3136, Train RMSE: 14.4017, Train MAPE: 11.0717, Train WMAPE: 0.0793, 
+Epoch: 275, Valid Loss: 12.0743, Valid RMSE: 17.7436, Valid MAPE: 0.1564, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 8.0257, Train RMSE: 14.8722, Train MAPE: 11.6052, Train WMAPE: 0.0724
+Epoch: 276, Training Time: 0.1535 secs
+Epoch: 276, Inference Time: 0.2963 secs
+[SPLIT_LOSS] epoch=276 real_mae=8.495690 synthetic_mae=8.887994
+Epoch: 276, Train Loss: 8.5412, Train RMSE: 14.5728, Train MAPE: 9.6508, Train WMAPE: 0.0770, 
+Epoch: 276, Valid Loss: 12.0801, Valid RMSE: 17.7424, Valid MAPE: 0.1571, Valid WMAPE: 0.1299
+Iter: 000, Train Loss: 9.4221, Train RMSE: 15.6317, Train MAPE: 21.1390, Train WMAPE: 0.0802
+Epoch: 277, Training Time: 0.1493 secs
+Epoch: 277, Inference Time: 0.2981 secs
+[SPLIT_LOSS] epoch=277 real_mae=8.161369 synthetic_mae=8.446120
+Epoch: 277, Train Loss: 8.1909, Train RMSE: 13.9361, Train MAPE: 10.0639, Train WMAPE: 0.0768, 
+Epoch: 277, Valid Loss: 12.0606, Valid RMSE: 17.7213, Valid MAPE: 0.1565, Valid WMAPE: 0.1297
+Iter: 000, Train Loss: 8.7876, Train RMSE: 14.1530, Train MAPE: 8.2301, Train WMAPE: 0.0700
+Epoch: 278, Training Time: 0.1496 secs
+Epoch: 278, Inference Time: 0.3102 secs
+[SPLIT_LOSS] epoch=278 real_mae=8.352114 synthetic_mae=8.967450
+Epoch: 278, Train Loss: 8.3790, Train RMSE: 14.3893, Train MAPE: 10.4181, Train WMAPE: 0.0795, 
+Epoch: 278, Valid Loss: 12.0804, Valid RMSE: 17.7522, Valid MAPE: 0.1565, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 9.0639, Train RMSE: 15.6584, Train MAPE: 11.1568, Train WMAPE: 0.0869
+Epoch: 279, Training Time: 0.1488 secs
+Epoch: 279, Inference Time: 0.2966 secs
+[SPLIT_LOSS] epoch=279 real_mae=8.366971 synthetic_mae=9.371233
+Epoch: 279, Train Loss: 8.4700, Train RMSE: 14.9372, Train MAPE: 10.4551, Train WMAPE: 0.0807, 
+Epoch: 279, Valid Loss: 12.0669, Valid RMSE: 17.7228, Valid MAPE: 0.1569, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 9.2239, Train RMSE: 16.8480, Train MAPE: 12.4909, Train WMAPE: 0.0952
+Epoch: 280, Training Time: 0.1485 secs
+Epoch: 280, Inference Time: 0.3123 secs
+[SPLIT_LOSS] epoch=280 real_mae=8.654123 synthetic_mae=9.194952
+Epoch: 280, Train Loss: 8.7046, Train RMSE: 14.9123, Train MAPE: 10.0915, Train WMAPE: 0.0793, 
+Epoch: 280, Valid Loss: 12.0805, Valid RMSE: 17.7500, Valid MAPE: 0.1563, Valid WMAPE: 0.1298
+Iter: 000, Train Loss: 8.9895, Train RMSE: 14.1564, Train MAPE: 6.5431, Train WMAPE: 0.0642
+Epoch: 281, Training Time: 0.1462 secs
+Epoch: 281, Inference Time: 0.2914 secs
+[SPLIT_LOSS] epoch=281 real_mae=8.705227 synthetic_mae=8.674129
+Epoch: 281, Train Loss: 8.7384, Train RMSE: 14.9316, Train MAPE: 10.3436, Train WMAPE: 0.0775, 
+Epoch: 281, Valid Loss: 12.0984, Valid RMSE: 17.7631, Valid MAPE: 0.1570, Valid WMAPE: 0.1301
+Iter: 000, Train Loss: 9.1313, Train RMSE: 15.9928, Train MAPE: 9.3762, Train WMAPE: 0.0747
+Epoch: 282, Training Time: 0.1479 secs
+Epoch: 282, Inference Time: 0.2969 secs
+[SPLIT_LOSS] epoch=282 real_mae=8.365110 synthetic_mae=9.204397
+Epoch: 282, Train Loss: 8.4376, Train RMSE: 14.5217, Train MAPE: 10.0360, Train WMAPE: 0.0778, 
+Epoch: 282, Valid Loss: 12.1049, Valid RMSE: 17.7842, Valid MAPE: 0.1566, Valid WMAPE: 0.1301
+Iter: 000, Train Loss: 8.3151, Train RMSE: 15.1779, Train MAPE: 11.8068, Train WMAPE: 0.0736
+Epoch: 283, Training Time: 0.1502 secs
+Epoch: 283, Inference Time: 0.2803 secs
+[SPLIT_LOSS] epoch=283 real_mae=8.122726 synthetic_mae=9.245148
+Epoch: 283, Train Loss: 8.2205, Train RMSE: 14.3122, Train MAPE: 10.4012, Train WMAPE: 0.0783, 
+Epoch: 283, Valid Loss: 12.0714, Valid RMSE: 17.7237, Valid MAPE: 0.1574, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 9.3822, Train RMSE: 17.2643, Train MAPE: 15.1892, Train WMAPE: 0.0881
+Epoch: 284, Training Time: 0.1478 secs
+Epoch: 284, Inference Time: 0.2837 secs
+[SPLIT_LOSS] epoch=284 real_mae=8.143508 synthetic_mae=9.416386
+Epoch: 284, Train Loss: 8.2255, Train RMSE: 14.5808, Train MAPE: 11.1035, Train WMAPE: 0.0800, 
+Epoch: 284, Valid Loss: 12.0513, Valid RMSE: 17.6920, Valid MAPE: 0.1565, Valid WMAPE: 0.1295
+Iter: 000, Train Loss: 8.8890, Train RMSE: 15.1754, Train MAPE: 16.0436, Train WMAPE: 0.0872
+Epoch: 285, Training Time: 0.1476 secs
+Epoch: 285, Inference Time: 0.2787 secs
+[SPLIT_LOSS] epoch=285 real_mae=8.297768 synthetic_mae=8.876908
+Epoch: 285, Train Loss: 8.3633, Train RMSE: 14.4253, Train MAPE: 10.3299, Train WMAPE: 0.0781, 
+Epoch: 285, Valid Loss: 12.0972, Valid RMSE: 17.7672, Valid MAPE: 0.1571, Valid WMAPE: 0.1300
+Iter: 000, Train Loss: 9.1746, Train RMSE: 14.3222, Train MAPE: 10.8174, Train WMAPE: 0.0718
+Epoch: 286, Training Time: 0.1486 secs
+Epoch: 286, Inference Time: 0.2949 secs
+[SPLIT_LOSS] epoch=286 real_mae=8.304544 synthetic_mae=9.246355
+Epoch: 286, Train Loss: 8.3984, Train RMSE: 14.6726, Train MAPE: 10.4850, Train WMAPE: 0.0786, 
+Epoch: 286, Valid Loss: 12.0749, Valid RMSE: 17.7384, Valid MAPE: 0.1565, Valid WMAPE: 0.1297
+Average Training Time: 0.1501 secs/epoch
+Average Inference Time: 0.2934 secs
+Training ends
+The epoch of the best result： 186
+The valid loss of the best model 12.0079
+Evaluate best model on test data for horizon 1, Test MAE: 8.7901, Test RMSE: 14.5998, Test MAPE: 0.1118, Test WMAPE: 0.0746
+Evaluate best model on test data for horizon 2, Test MAE: 9.8824, Test RMSE: 16.8457, Test MAPE: 0.1236, Test WMAPE: 0.0838
+Evaluate best model on test data for horizon 3, Test MAE: 10.7467, Test RMSE: 18.4167, Test MAPE: 0.1319, Test WMAPE: 0.0911
+Evaluate best model on test data for horizon 4, Test MAE: 11.5146, Test RMSE: 19.6423, Test MAPE: 0.1394, Test WMAPE: 0.0976
+Evaluate best model on test data for horizon 5, Test MAE: 12.1803, Test RMSE: 20.6153, Test MAPE: 0.1472, Test WMAPE: 0.1032
+Evaluate best model on test data for horizon 6, Test MAE: 12.8253, Test RMSE: 21.5019, Test MAPE: 0.1534, Test WMAPE: 0.1087
+Evaluate best model on test data for horizon 7, Test MAE: 13.4568, Test RMSE: 22.3794, Test MAPE: 0.1597, Test WMAPE: 0.1140
+Evaluate best model on test data for horizon 8, Test MAE: 14.0090, Test RMSE: 23.1208, Test MAPE: 0.1667, Test WMAPE: 0.1187
+Evaluate best model on test data for horizon 9, Test MAE: 14.5691, Test RMSE: 23.8230, Test MAPE: 0.1739, Test WMAPE: 0.1234
+Evaluate best model on test data for horizon 10, Test MAE: 15.1224, Test RMSE: 24.4983, Test MAPE: 0.1812, Test WMAPE: 0.1281
+Evaluate best model on test data for horizon 11, Test MAE: 15.6248, Test RMSE: 25.1647, Test MAPE: 0.1883, Test WMAPE: 0.1323
+Evaluate best model on test data for horizon 12, Test MAE: 16.2134, Test RMSE: 25.8681, Test MAPE: 0.1967, Test WMAPE: 0.1373
+On average over 12 horizons, Test MAE: 12.9113, Test RMSE: 21.3730, Test MAPE: 0.1561, Test WMAPE: 0.1094
+Total time spent: 128.7160

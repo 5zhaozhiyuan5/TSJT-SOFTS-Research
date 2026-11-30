@@ -1,0 +1,31 @@
+[split] support=383, embargo=24, query=102, nodes=211 (TRAIN only)
+[zoo-fold1] epoch 1/5 loss=0.148083
+[zoo-fold1] epoch 2/5 loss=0.107793
+[zoo-fold1] epoch 3/5 loss=0.093452
+[zoo-fold1] epoch 4/5 loss=0.093927
+[zoo-fold1] epoch 5/5 loss=0.088076
+[zoo-fold2] epoch 1/5 loss=0.177370
+[zoo-fold2] epoch 2/5 loss=0.117639
+[zoo-fold2] epoch 3/5 loss=0.103894
+[zoo-fold2] epoch 4/5 loss=0.101905
+[zoo-fold2] epoch 5/5 loss=0.095568
+[zoo-fold3] epoch 1/5 loss=0.157126
+[zoo-fold3] epoch 2/5 loss=0.110660
+[zoo-fold3] epoch 3/5 loss=0.100159
+[zoo-fold3] epoch 4/5 loss=0.093515
+[zoo-fold3] epoch 5/5 loss=0.092207
+[anchor] collected losses from zoo model 1/3
+[anchor] collected losses from zoo model 2/3
+[anchor] collected losses from zoo model 3/3
+[anchor] selected 191/383 samples (top 0.50)
+[vmae] epoch 1/10 loss=6.537329
+[vmae] epoch 2/10 loss=2.067723
+[vmae] epoch 3/10 loss=1.028879
+[vmae] epoch 4/10 loss=0.665768
+[vmae] epoch 5/10 loss=0.523117
+[vmae] epoch 6/10 loss=0.451402
+[vmae] epoch 7/10 loss=0.399413
+[vmae] epoch 8/10 loss=0.366453
+[vmae] epoch 9/10 loss=0.338598
+[vmae] epoch 10/10 loss=0.313685
+[saved] /home/zhaozhiyuan/urbanpg_reaugment_d0_d1_diagnostics_20261130/artifacts/D1/seed6666/CAD5/vmae_only_train.pt: x=(766, 12, 211, 3) y=(766, 12, 211, 1)

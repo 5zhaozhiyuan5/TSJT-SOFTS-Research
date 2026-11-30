@@ -1,0 +1,44 @@
+{
+  "CAD5_few_shot": {
+    "source": "/home/zhaozhiyuan/urbanpg_fewshot_20261129/runs/seed6666/reaugment_prompt_fusion_20261130/CAD5_few_shot/reaugment_prompt_fusion/synthetic_fewshot_windows.pt",
+    "source_sha256": "c383630a387f2c73920acfdc5194c09f468ca5c68537e41d5846bb1ffd93f43b",
+    "source_tensor_keys": [
+      "x",
+      "y"
+    ],
+    "x_shape": [
+      1527,
+      12,
+      211,
+      3
+    ],
+    "y_shape": [
+      1527,
+      12,
+      211,
+      1
+    ],
+    "verified_artifact": "/home/zhaozhiyuan/urbanpg_reaugment_d0_d1_diagnostics_20261130/artifacts/verified/CAD5_few_shot_train_only.pt"
+  },
+  "CAD3_few_shot": {
+    "source": "/home/zhaozhiyuan/urbanpg_fewshot_20261129/runs/seed6666/reaugment_prompt_fusion_20261130/CAD3_few_shot/reaugment_prompt_fusion/synthetic_fewshot_windows.pt",
+    "source_sha256": "148d35862ba893aa27fe138ce391eef649b253171fc4feb982172731f610126b",
+    "source_tensor_keys": [
+      "x",
+      "y"
+    ],
+    "x_shape": [
+      1527,
+      12,
+      480,
+      3
+    ],
+    "y_shape": [
+      1527,
+      12,
+      480,
+      1
+    ],
+    "verified_artifact": "/home/zhaozhiyuan/urbanpg_reaugment_d0_d1_diagnostics_20261130/artifacts/verified/CAD3_few_shot_train_only.pt"
+  }
+}
