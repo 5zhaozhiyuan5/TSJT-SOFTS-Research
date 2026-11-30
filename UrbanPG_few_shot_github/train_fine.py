@@ -5,6 +5,7 @@ import argparse
 import time
 import util
 import os
+import json
 from util import *
 import random
 from model_pre import UrbanPG as pre_train_model
@@ -142,13 +143,14 @@ class trainer:
                 raise ValueError("No active real/synthetic samples in batch.")
             loss = sum(parts) / denom
         loss.backward()
-        if self.clip is not None:
-            torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.clip)
+        grad_norm = float(torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.clip).item()) if self.clip is not None else float("nan")
+        if not np.isfinite(grad_norm):
+            raise FloatingPointError("Nonfinite prompt gradient norm")
         self.optimizer.step()
         mape = util.MAPE_torch(predict, real, 0.0).item()
         rmse = util.RMSE_torch(predict, real, 0.0).item()
         wmape = util.WMAPE_torch(predict, real, 0.0).item()
-        return loss.item(), mape, rmse, wmape, real_mae, synthetic_mae
+        return loss.item(), mape, rmse, wmape, real_mae, synthetic_mae, grad_norm
 
     def eval(self, input, real_val):
         self.model.eval()
@@ -320,6 +322,11 @@ def main():
 
     if not os.path.exists(path):
         os.makedirs(path)
+    with open(os.path.join(path, "config.json"), "w", encoding="utf8") as out:
+        json.dump({"args": vars(args), "train_windows": len(train_loader.dataset),
+                   "val_windows": len(valid_loader.dataset), "test_windows": len(test_loader.dataset),
+                   "scaler_mean": float(scaler.mean), "scaler_std": float(scaler.std),
+                   "steps_per_epoch": args.steps_per_epoch}, out, indent=2, ensure_ascii=False)
 
     engine = trainer(
         scaler,
@@ -346,6 +353,11 @@ def main():
         train_wmape = []
         train_real_mae = []
         train_synthetic_mae = []
+        train_grad_norm = []
+        seen_real = 0
+        seen_synthetic = 0
+        if device.type == "cuda":
+            torch.cuda.reset_peak_memory_stats(device)
 
         t1 = time.time()
         # dataloader['train_loader'].shuffle()
@@ -356,6 +368,9 @@ def main():
             else:
                 x, y = batch
                 is_aug = None
+            n_aug = int(is_aug.sum().item()) if is_aug is not None else 0
+            seen_synthetic += n_aug
+            seen_real += len(x) - n_aug
             trainx = x.to(device)
             trainy = y.to(device)
             metrics = engine.train(trainx, trainy[:, :, :, 0],
@@ -366,6 +381,7 @@ def main():
             train_wmape.append(metrics[3])
             train_real_mae.append(metrics[4])
             train_synthetic_mae.append(metrics[5])
+            train_grad_norm.append(metrics[6])
 
             if iter % args.print_every == 0:
                 log = "Iter: {:03d}, Train Loss: {:.4f}, Train RMSE: {:.4f}, Train MAPE: {:.4f}, Train WMAPE: {:.4f}"
@@ -431,7 +447,18 @@ def main():
             valid_rmse=np.mean(valid_rmse),
             valid_mape=np.mean(valid_mape),
             valid_wmape=np.mean(valid_wmape),
+            observed_real_windows=seen_real,
+            observed_synthetic_windows=seen_synthetic,
+            effective_synthetic_ratio=seen_synthetic/max(1,seen_real+seen_synthetic),
+            prompt_grad_norm_mean=np.mean(train_grad_norm),
+            prompt_grad_norm_max=np.max(train_grad_norm),
+            train_seconds=t2-t1,
+            validation_seconds=s2-s1,
+            cuda_peak_allocated_bytes=int(torch.cuda.max_memory_allocated(device)) if device.type == "cuda" else 0,
         )
+        with open(os.path.join(path, "epoch_metrics.jsonl"), "a", encoding="utf8") as stream:
+            stream.write(json.dumps({"epoch": i, **train_m}, ensure_ascii=False) + "\n")
+        print("[epoch-diagnostics] " + json.dumps({"epoch": i, **train_m}, ensure_ascii=False), flush=True)
         train_m = pd.Series(train_m)
         result.append(train_m)
 
@@ -529,6 +556,15 @@ def main():
 
     test_csv = pd.DataFrame(test_result)
     test_csv.round(8).to_csv(f"{path}/test.csv")
+    with open(os.path.join(path, "final_summary.json"), "w", encoding="utf8") as stream:
+        json.dump({"best_epoch": bestid, "best_validation_mae": float(loss),
+                   "test_mae": float(np.mean(amae)), "test_rmse": float(np.mean(armse)),
+                   "test_mape": float(np.mean(amape)), "test_wmape": float(np.mean(awmape)),
+                   "total_optimizer_steps": int(sum(len(train_loader) for _ in train_time)),
+                   "avg_epoch_train_s": float(np.mean(train_time)),
+                   "avg_epoch_validation_s": float(np.mean(val_time)),
+                   "cuda_peak_allocated_bytes": int(torch.cuda.max_memory_allocated(device)) if device.type == "cuda" else 0},
+                  stream, indent=2, ensure_ascii=False)
 
 
 if __name__ == "__main__":
