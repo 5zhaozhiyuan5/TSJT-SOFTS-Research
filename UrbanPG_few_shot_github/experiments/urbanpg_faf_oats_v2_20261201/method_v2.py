@@ -550,7 +550,7 @@ class GuidedTrafficUNet(nn.Module):
         self.q = nn.Linear(hidden * 4, hidden * 4)
         self.k = nn.Linear(hidden, hidden * 4)
         self.v = nn.Linear(hidden, hidden * 4)
-        self.class_fuse = nn.Linear(hidden * 8, hidden * 4)
+        self.class_fuse = nn.Linear(hidden * 5, hidden * 4)
         self.mid2 = ResBlock1D(hidden * 4, hidden * 4)
         self.us2 = nn.ConvTranspose1d(hidden * 4, hidden * 2, 4, stride=2, padding=1)
         self.up2 = ResBlock1D(hidden * 2, hidden * 4)
