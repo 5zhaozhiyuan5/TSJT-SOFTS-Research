@@ -54,7 +54,7 @@ def main():
 
     # DTPP path sends [B,D,N] dynamic node embeddings into frozen DLGA.
     model = build_model(nodes)
-    model.enable_dynamic_prompt(memory_size=8, state_dim=32, dropout=0.0,
+    model.enable_dynamic_prompt(memory_size=8, memory_heads=4, state_dim=32, dropout=0.0,
                                init_prompt_scale=0.25)
     model.train()
     output = model(x, training=True)
