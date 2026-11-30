@@ -52,8 +52,17 @@ class PromptEMAReference:
         w = (.5 + torch.sigmoid(score))
         w = (w/w.mean().clamp_min(1e-6)).clamp(.5,1.5)
         info = {"rho_mean":float(advantage.mean()), "rho_std":float(advantage.std(unbiased=False)),
+                "rho_min":float(advantage.min()),"rho_p10":float(torch.quantile(advantage,.1)),
+                "rho_median":float(advantage.median()),"rho_p90":float(torch.quantile(advantage,.9)),
+                "rho_max":float(advantage.max()),"rho_positive_fraction":float((advantage>0).float().mean()),
+                "rho_clipped_fraction":float((score.abs()>=3).float().mean()),
+                "weighted_effective_fraction":float((w>.9).float().mean()),
                 "rho_scale":float(scale), "weight_mean":float(w.mean()),
                 "weight_min":float(w.min()),"weight_max":float(w.max()),
+                "weight_std":float(w.std(unbiased=False)),
+                "weight_p10":float(torch.quantile(w,.1)),
+                "weight_p90":float(torch.quantile(w,.9)),
+                "weight_effective_sample_size":float(w.sum().square()/(w.square().sum()+1e-8)),
                 "reference_mae":float(ref_err.mean()),"current_mae":float(curr_err.mean())}
         return w, info
 
@@ -86,9 +95,21 @@ class SpectralPromptParametrization(nn.Module):
     def diagnostics(self):
         route=torch.softmax(self.router(self.node_spectrum),dim=-1)
         ent=-(route*route.clamp_min(1e-9).log()).sum(-1)
+        effective=(ent.exp())
+        top=route.argmax(dim=-1)
         return {"routing_entropy":float(ent.mean()),
+                "routing_entropy_std":float(ent.std(unbiased=False)),
+                "routing_entropy_min":float(ent.min()),
+                "routing_entropy_max":float(ent.max()),
+                "routing_effective_expert_count_mean":float(effective.mean()),
+                "routing_top1_confidence_mean":float(route.max(dim=-1).values.mean()),
+                "routing_top1_expert_counts":torch.bincount(top,minlength=route.size(-1)).tolist(),
                 "routing_expert_mean":route.mean(0).tolist(),
+                "routing_expert_std":route.std(0,unbiased=False).tolist(),
                 "bank_norm":float(self.bank.norm()),
+                "router_weight_l2":float(self.router.weight.norm()),
+                "router_bias_l2":float(self.router.bias.norm()),
+                "prompt_residual_l2":float((route@self.bank).norm()*self.strength),
                 "strength":self.strength}
 
 
@@ -157,6 +178,12 @@ def augment_real_online(x, y, strength, scaler):
         diag={"mix_strength":alpha,
               "matched_time_of_day_distance":float(diff[torch.arange(b,device=x.device),peer].mean()),
               "input_flow_change":float((xx[...,0]-x[...,0]).abs().mean()),
+              "input_flow_change_max":float((xx[...,0]-x[...,0]).abs().max()),
+              "history_future_jump_real":float((y[:,0,:]-x[:,-1,:,0]).abs().mean()),
+              "history_future_jump_aug":float((yy[:,0,:]-xx[:,-1,:,0]).abs().mean()),
+              "history_future_jump_delta":float(((yy[:,0,:]-xx[:,-1,:,0]).abs()-(y[:,0,:]-x[:,-1,:,0]).abs()).mean()),
               "future_flow_change":float((yy-y).abs().mean()),
+              "future_flow_change_max":float((yy-y).abs().max()),
+              "peer_self_rate":float((peer==torch.arange(b,device=peer.device)).float().mean()),
               "augmented_windows":int(b)}
     return xx,yy,diag
