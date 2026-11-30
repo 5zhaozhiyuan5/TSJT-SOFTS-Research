@@ -10,7 +10,9 @@ ROOT="${ROOT:-experiments/urbanpg_standalone_20261130/outputs/$CITY/seed$SEED}"
 ARMS="${ARMS:-FAF OATS SEMPO}"
 mkdir -p "$ROOT"
 python -m py_compile experiments/urbanpg_standalone_20261130/train_standalone.py \
-  experiments/urbanpg_standalone_20261130/modules.py
+  experiments/urbanpg_standalone_20261130/modules.py \
+  experiments/urbanpg_standalone_20261130/diagnostics.py \
+  experiments/urbanpg_standalone_20261130/analyze.py
 python experiments/urbanpg_standalone_20261130/selfcheck.py
 python - "$SRC" "$CITY" "$SEED" "$ARMS" "$ROOT" <<'PY'
 import hashlib, json, pathlib, subprocess, sys, time, torch
@@ -47,4 +49,5 @@ for ARM in $ARMS; do
     2>&1 | tee "$ROOT/$ARM/train.log"
 done
 python experiments/urbanpg_standalone_20261130/collect.py --root "$ROOT" --city "$CITY"
+python experiments/urbanpg_standalone_20261130/analyze.py --root "$ROOT" --city "$CITY"
 echo "[complete] standalone runs in $ROOT"
