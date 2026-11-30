@@ -671,8 +671,9 @@ class TrafficDiffusion:
             with torch.no_grad():
                 for start in range(0, len(val_ids), batch_size):
                     ids = val_ids[start:start + batch_size]
-                    x0 = latent[ids].to(device)
-                    c = conds[ids].to(device)
+                    batch_ids = torch.as_tensor(ids, dtype=torch.long)
+                    x0 = latent[batch_ids].to(device)
+                    c = conds[batch_ids].to(device)
                     t = torch.randint(0, len(betas), (len(ids),), device=device)
                     noise = torch.randn_like(x0)
                     noisy = abar[t].sqrt().view(-1, 1, 1) * x0 + (1 - abar[t]).sqrt().view(-1, 1, 1) * noise
