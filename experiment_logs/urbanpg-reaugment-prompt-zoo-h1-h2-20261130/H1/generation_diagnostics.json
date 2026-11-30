@@ -1,0 +1,14 @@
+{
+  "history_mean": 0.14249959588050842,
+  "history_std": 1.0977648496627808,
+  "history_min": -2.6801857948303223,
+  "history_max": 6.678629398345947,
+  "future_mean": 0.29257237911224365,
+  "future_std": 1.1059094667434692,
+  "future_min": -2.221195697784424,
+  "future_max": 7.499472618103027,
+  "boundary_jump_mean": 0.36483141779899597,
+  "boundary_jump_p99": 1.9165339469909668,
+  "sample_count": 766,
+  "temperature": 1.0
+}

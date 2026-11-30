@@ -1,0 +1,58 @@
+{
+  "k": 3,
+  "models": [
+    {
+      "model": 1,
+      "seed": 7666,
+      "train_windows": 255,
+      "heldout_windows": 128,
+      "train_mse": 0.06581077724695206,
+      "heldout_mse": 0.04035261273384094,
+      "epoch_training_mse": [
+        0.13224721467122436,
+        0.10769850155338645,
+        0.09023034502752125,
+        0.07861170801334083,
+        0.0701842459384352
+      ],
+      "elapsed_s": 6.8,
+      "trainable_parameters": 129792
+    },
+    {
+      "model": 2,
+      "seed": 7667,
+      "train_windows": 255,
+      "heldout_windows": 128,
+      "train_mse": 0.04464922100305557,
+      "heldout_mse": 0.07329657673835754,
+      "epoch_training_mse": [
+        0.08259767317213118,
+        0.06713752960786223,
+        0.057527860859408975,
+        0.051726356614381075,
+        0.04725416435394436
+      ],
+      "elapsed_s": 2.13,
+      "trainable_parameters": 129792
+    },
+    {
+      "model": 3,
+      "seed": 7668,
+      "train_windows": 256,
+      "heldout_windows": 127,
+      "train_mse": 0.05421058088541031,
+      "heldout_mse": 0.06970933079719543,
+      "epoch_training_mse": [
+        0.10275393375195563,
+        0.08599069947376847,
+        0.07341008586809039,
+        0.06447915150783956,
+        0.0576269319280982
+      ],
+      "elapsed_s": 2.14,
+      "trainable_parameters": 129792
+    }
+  ],
+  "fitting": "contiguous-block-holdout; each model trains on other folds",
+  "note": "Anchor/reward ensemble uses all three models; heldout losses are diagnostic only."
+}
