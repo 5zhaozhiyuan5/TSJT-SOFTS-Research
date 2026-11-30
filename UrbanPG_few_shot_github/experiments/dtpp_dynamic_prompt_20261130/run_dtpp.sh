@@ -95,5 +95,5 @@ for SEED in $SEEDS; do
   done
 done
 
-python experiments/dtpp_dynamic_prompt_20261130/analyze_dtpp.py --root "$OUT" --dataset "$DATASET"
+python experiments/dtpp_dynamic_prompt_20261130/analyze_dtpp.py --root "$OUT" --dataset "$DATASET" --seeds "$SEEDS"
 echo "[DONE] DTPP controlled runs saved to $OUT"
