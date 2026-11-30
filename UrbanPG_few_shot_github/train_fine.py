@@ -117,8 +117,11 @@ class trainer:
         real = torch.unsqueeze(real_val, dim=-1)  # 64 1 170 12
         predict = self.scaler.inverse_transform(output)  # 64 1 170 12
         real = self.scaler.inverse_transform(real)  # 64 1 170 12
+        real_mae = float("nan")
+        synthetic_mae = float("nan")
         if is_aug is None:
             loss = self.loss(predict, real, 0.0)
+            real_mae = loss.detach().item()
         else:
             is_aug = is_aug.bool().view(-1)
             n_real = int((~is_aug).sum().item())
@@ -128,9 +131,13 @@ class trainer:
             parts = []
             denom = float(n_real) + float(aug_weight) * float(n_aug)
             if n_real:
-                parts.append(n_real * self.loss(predict[~is_aug], real[~is_aug], 0.0))
+                real_loss = self.loss(predict[~is_aug], real[~is_aug], 0.0)
+                real_mae = real_loss.detach().item()
+                parts.append(n_real * real_loss)
             if n_aug and aug_weight > 0:
-                parts.append(aug_weight * n_aug * self.loss(predict[is_aug], real[is_aug], 0.0))
+                aug_loss = self.loss(predict[is_aug], real[is_aug], 0.0)
+                synthetic_mae = aug_loss.detach().item()
+                parts.append(aug_weight * n_aug * aug_loss)
             if denom <= 0:
                 raise ValueError("No active real/synthetic samples in batch.")
             loss = sum(parts) / denom
@@ -141,7 +148,7 @@ class trainer:
         mape = util.MAPE_torch(predict, real, 0.0).item()
         rmse = util.RMSE_torch(predict, real, 0.0).item()
         wmape = util.WMAPE_torch(predict, real, 0.0).item()
-        return loss.item(), mape, rmse, wmape
+        return loss.item(), mape, rmse, wmape, real_mae, synthetic_mae
 
     def eval(self, input, real_val):
         self.model.eval()
@@ -337,6 +344,8 @@ def main():
         train_mape = []
         train_rmse = []
         train_wmape = []
+        train_real_mae = []
+        train_synthetic_mae = []
 
         t1 = time.time()
         # dataloader['train_loader'].shuffle()
@@ -355,6 +364,8 @@ def main():
             train_mape.append(metrics[1])
             train_rmse.append(metrics[2])
             train_wmape.append(metrics[3])
+            train_real_mae.append(metrics[4])
+            train_synthetic_mae.append(metrics[5])
 
             if iter % args.print_every == 0:
                 log = "Iter: {:03d}, Train Loss: {:.4f}, Train RMSE: {:.4f}, Train MAPE: {:.4f}, Train WMAPE: {:.4f}"
@@ -406,11 +417,16 @@ def main():
         mvalid_rmse = np.mean(valid_rmse)
 
         his_loss.append(mvalid_loss)
+        print(f"[SPLIT_LOSS] epoch={i} "
+              f"real_mae={np.nanmean(train_real_mae):.6f} "
+              f"synthetic_mae={np.nanmean(train_synthetic_mae) if np.isfinite(train_synthetic_mae).any() else float('nan'):.6f}")
         train_m = dict(
             train_loss=np.mean(train_loss),
             train_rmse=np.mean(train_rmse),
             train_mape=np.mean(train_mape),
             train_wmape=np.mean(train_wmape),
+            real_train_mae=np.nanmean(train_real_mae) if np.isfinite(train_real_mae).any() else np.nan,
+            synthetic_train_mae=np.nanmean(train_synthetic_mae) if np.isfinite(train_synthetic_mae).any() else np.nan,
             valid_loss=np.mean(valid_loss),
             valid_rmse=np.mean(valid_rmse),
             valid_mape=np.mean(valid_mape),
