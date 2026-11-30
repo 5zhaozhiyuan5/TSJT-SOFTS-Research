@@ -18,6 +18,7 @@ PATIENCE="${PATIENCE:-100}"
 LR="${LR:-0.001}"
 WEIGHT_DECAY="${WEIGHT_DECAY:-0.0001}"
 MEMORY_SIZE="${MEMORY_SIZE:-8}"
+MEMORY_HEADS="${MEMORY_HEADS:-4}"
 STATE_DIM="${STATE_DIM:-128}"
 DTPP_DROPOUT="${DTPP_DROPOUT:-0.1}"
 PROMPT_SCALE="${PROMPT_SCALE:-0.25}"
@@ -68,6 +69,7 @@ for SEED in $SEEDS; do
     EXTRA=()
     if [[ "$ARM" == "dtpp" ]]; then
       EXTRA+=(--dtpp_memory_size "$MEMORY_SIZE"
+              --dtpp_memory_heads "$MEMORY_HEADS"
               --dtpp_state_dim "$STATE_DIM"
               --dtpp_dropout "$DTPP_DROPOUT"
               --dtpp_prompt_scale "$PROMPT_SCALE")
