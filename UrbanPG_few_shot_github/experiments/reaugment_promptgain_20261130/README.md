@@ -51,7 +51,7 @@ Run artifacts are kept under `outputs/<dataset>/seed<seed>/<arm>/`. The runner w
 | --- | --- | --- |
 | `generate.log` | every generator console event | model zoo training loss, VMAE per epoch, GRPO progress and timestamps |
 | `rewards.jsonl` | **every candidate reward call** | reward mode, base reward mean/std, mixed mean/std, gain and query MAE / gradient norms |
-| `grpo_updates.jsonl` | **every GRPO optimizer update** | group reward variance, fraction nearly constant reward, advantage std, policy loss, log-prob, prior grad norm, peak allocated CUDA bytes |
+| `vmae_updates.jsonl` | **every VMAE optimizer update** | reconstruction MSE, KL, total loss, parameter gradient norm and GPU peak |\n| `grpo_updates.jsonl` | **every GRPO optimizer update** | group reward variance, fraction nearly constant reward, advantage std, policy loss, log-prob, prior grad norm, peak allocated CUDA bytes |
 | `grpo_summary.json` | generator completion | absolute and relative movement of prior parameters |
 | `anchor_diagnostics.json` | generator initialization | selected anchor variance distribution |
 | `generation_diagnostics.json` | generated artifact | generated flow min/max/mean/std and history–future boundary jump mean/p99 |
