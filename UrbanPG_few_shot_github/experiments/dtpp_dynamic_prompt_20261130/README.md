@@ -52,6 +52,8 @@ Unlike the previous static prompt path, the per-sample prompt is passed to both 
 
 The pretrained source checkpoint is loaded exactly as before. Its `conv`, `st_module` and `regression_layer` parameters remain frozen. DTPP and target prompt parameters are trainable.
 
+At the default CAD5 configuration (`state_dim=128`, 8 memory slots, 4 heads), DTPP adds **763,906 trainable parameters**. Together with the original 129,792 target prompt parameters, the target-side trainable count is about **893,698**; the pretrained forecasting backbone remains frozen.
+
 ## Initial experiment
 
 Compare:
