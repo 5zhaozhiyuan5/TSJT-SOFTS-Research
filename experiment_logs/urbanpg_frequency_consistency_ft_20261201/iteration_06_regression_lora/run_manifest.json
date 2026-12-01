@@ -11,7 +11,13 @@
   "variants": [
     {
       "name": "frequency_consistency_control",
-      "use_regression_lora": false
+      "use_regression_lora": false,
+      "best_epoch": 177,
+      "epochs_completed": 277,
+      "best_valid_mae": 11.638477325439453,
+      "test_mae": 12.584590911865234,
+      "test_rmse": 21.22478485107422,
+      "test_mape_percent": 15.25590717792511
     },
     {
       "name": "regression_lora_rank4",
@@ -19,7 +25,17 @@
       "regression_lora_rank": 4,
       "regression_lora_alpha": 4.0,
       "regression_lora_l2": 0.1,
-      "regression_lora_horizon_smoothness": 0.1
+      "regression_lora_horizon_smoothness": 0.1,
+      "best_epoch": 226,
+      "epochs_completed": 326,
+      "best_valid_mae": 11.679597854614258,
+      "test_mae": 12.61788558959961,
+      "test_rmse": 21.24172592163086,
+      "test_mape_percent": 15.308697521686554,
+      "regression_lora_gradient_norm": 1.800373590152946,
+      "regression_lora_parameter_delta_norm": 0.022798271743320175,
+      "regression_lora_correction_abs_mean": 0.06647213967517018,
+      "regression_lora_correction_max_abs": 0.5099958023056388
     }
   ],
   "pretrained_checkpoint": "/home/zhaozhiyuan/urbanpg_fewshot_20261129/checkpoints/source_pretrain_seed6666_attempt3/best_model.pth",
@@ -38,8 +54,23 @@
     "mape_tracked": true
   },
   "server_experiment_root": "/home/zhaozhiyuan/urbanpg_frequency_consistency_ft_20261201/iteration_06_regression_lora",
+  "server_log_archive_sha256": "22d3e57ecea3c796b447a233ffde87c41e35b0afae820fa19b744dc2ea2c10d5",
   "local_log_root": "D:\\模型日志\\UrbanPG-Frequency-Consistency-FT-20261201\\iteration_06_regression_lora",
-  "run_status": "running",
-  "results": [],
-  "started_at": "2026-12-01T16:22:00+08:00"
+  "run_status": "completed",
+  "started_at": "2026-12-01T16:22:00+08:00",
+  "completed_at": "2026-12-01T17:10:37+08:00",
+  "results": [
+    {
+      "variant": "frequency_consistency_control",
+      "test_mae": 12.584590911865234,
+      "test_rmse": 21.22478485107422,
+      "test_mape_percent": 15.25590717792511
+    },
+    {
+      "variant": "regression_lora_rank4",
+      "test_mae": 12.61788558959961,
+      "test_rmse": 21.24172592163086,
+      "test_mape_percent": 15.308697521686554
+    }
+  ]
 }
