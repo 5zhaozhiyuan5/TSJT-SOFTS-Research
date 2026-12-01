@@ -58,6 +58,12 @@ def parse_args():
     parser.add_argument("--no_consistency", action="store_true")
     parser.add_argument("--use_revin_adapter", action="store_true")
     parser.add_argument("--use_output_calibration", action="store_true")
+    parser.add_argument("--use_history_adapter", action="store_true")
+    parser.add_argument("--history_adapter_hidden_dim", type=int, default=32)
+    parser.add_argument("--history_adapter_l2", type=float, default=0.1)
+    parser.add_argument(
+        "--history_adapter_horizon_smoothness", type=float, default=0.1
+    )
     parser.add_argument("--calibration_l2", type=float, default=0.1)
     parser.add_argument(
         "--calibration_horizon_smoothness", type=float, default=0.1
@@ -141,6 +147,7 @@ def parameter_groups(model):
         "rpr_shared_embedding": [],
         "revin_adapter": [],
         "output_calibration": [],
+        "history_adapter": [],
         "other_trainable": [],
     }
     for name, param in model.named_parameters():
@@ -158,6 +165,8 @@ def parameter_groups(model):
             groups["revin_adapter"].append((name, param))
         elif name.startswith("output_calibration"):
             groups["output_calibration"].append((name, param))
+        elif name.startswith("history_adapter"):
+            groups["history_adapter"].append((name, param))
         else:
             groups["other_trainable"].append((name, param))
     return groups
@@ -344,10 +353,12 @@ def build_model(args, device, logger):
         freq_alpha_init=args.freq_alpha_init,
         use_revin_adapter=args.use_revin_adapter,
         use_output_calibration=args.use_output_calibration,
+        use_history_adapter=args.use_history_adapter,
+        history_adapter_hidden_dim=args.history_adapter_hidden_dim,
     ).to(device)
 
-    # The pretrained general backbone remains frozen. Target node/time prompts
-    # and the newly added frequency prompt are the only trainable components.
+    # Keep the pretrained general backbone frozen. Target prompts and enabled
+    # personalization adapters remain trainable.
     for module_name in ("conv", "st_module", "regression_layer"):
         module = getattr(model, module_name)
         for param in module.parameters():
@@ -359,13 +370,15 @@ def build_model(args, device, logger):
         raise RuntimeError("No trainable parameters found.")
     logger.info(
         "[MODEL] total_params=%d | trainable_params=%d | "
-        "freq_prompt=%s | consistency=%s | revin=%s | output_calibration=%s",
+        "freq_prompt=%s | consistency=%s | revin=%s | "
+        "output_calibration=%s | history_adapter=%s",
         sum(param.numel() for param in model.parameters()),
         sum(param.numel() for param in trainable),
         not args.no_freq_prompt,
         not args.no_consistency,
         args.use_revin_adapter,
         args.use_output_calibration,
+        args.use_history_adapter,
     )
     for group_name, params in groups.items():
         logger.info(
@@ -386,6 +399,13 @@ def build_model(args, device, logger):
             sum(param.numel() for param in model.output_calibration.parameters()),
             model.output_calibration.max_log_scale,
             model.output_calibration.max_bias,
+        )
+    if model.history_adapter is not None:
+        logger.info(
+            "[HISTORY_ADAPTER_TRAINABLE] params=%d | hidden_dim=%d | max_correction=%g",
+            sum(param.numel() for param in model.history_adapter.parameters()),
+            args.history_adapter_hidden_dim,
+            model.history_adapter.max_correction,
         )
     if args.print_model:
         logger.info("[MODEL_STRUCTURE]\n%s", model)
@@ -480,6 +500,7 @@ def train_one_epoch(
     total_supervised = 0.0
     total_consistency = 0.0
     total_calibration_regularization = 0.0
+    total_history_adapter_regularization = 0.0
     total_loss = 0.0
     start_time = time.time()
 
@@ -546,10 +567,26 @@ def train_one_epoch(
                     * calibration_smoothness_term
                 )
 
+            history_adapter_l2_term = prediction.new_zeros(())
+            history_adapter_smoothness_term = prediction.new_zeros(())
+            history_adapter_penalty = prediction.new_zeros(())
+            if model.history_adapter is not None:
+                history_adapter_l2_term, history_adapter_smoothness_term = (
+                    model.history_adapter.regularization_terms(
+                        auxiliary["history_adapter_correction"]
+                    )
+                )
+                history_adapter_penalty = (
+                    args.history_adapter_l2 * history_adapter_l2_term
+                    + args.history_adapter_horizon_smoothness
+                    * history_adapter_smoothness_term
+                )
+
             total_batch_loss = (
                 supervised_loss
                 + args.lambda_cons * consistency_loss
                 + calibration_penalty
+                + history_adapter_penalty
             )
             if not finite_tensor(total_batch_loss):
                 raise FloatingPointError(
@@ -586,6 +623,9 @@ def train_one_epoch(
             total_calibration_regularization += (
                 scalar(calibration_penalty) * batch_size
             )
+            total_history_adapter_regularization += (
+                scalar(history_adapter_penalty) * batch_size
+            )
             total_loss += scalar(total_batch_loss) * batch_size
 
             batch_record = {
@@ -599,6 +639,11 @@ def train_one_epoch(
                     calibration_smoothness_term
                 ),
                 "calibration_penalty": scalar(calibration_penalty),
+                "history_adapter_l2": scalar(history_adapter_l2_term),
+                "history_adapter_horizon_smoothness": scalar(
+                    history_adapter_smoothness_term
+                ),
+                "history_adapter_penalty": scalar(history_adapter_penalty),
                 "total_loss": scalar(total_batch_loss),
                 "learning_rate": float(optimizer.param_groups[0]["lr"]),
                 "traffic_input_mean": scalar(x[..., 0].mean()),
@@ -634,6 +679,17 @@ def train_one_epoch(
                 batch_record.update(
                     {key: scalar(value) for key, value in calibration_diag.items()}
                 )
+            history_adapter_diag = auxiliary.get(
+                "history_adapter_diagnostics"
+            )
+            if history_adapter_diag is not None:
+                add_numeric(diagnostic_values, history_adapter_diag)
+                batch_record.update(
+                    {
+                        key: scalar(value)
+                        for key, value in history_adapter_diag.items()
+                    }
+                )
             batch_record.update(
                 {key: scalar(value) for key, value in consistency_diag.items()}
             )
@@ -649,7 +705,7 @@ def train_one_epoch(
                 allocated, peak = gpu_memory_mb(device)
                 logger.info(
                     "[BATCH] epoch=%d batch=%d/%d | sup=%.6f cons=%.6f "
-                    "calreg=%.6f "
+                    "calreg=%.6f histreg=%.6f "
                     "total=%.6f | grad(node/time/freq)=%.3e/%.3e/%.3e "
                     "| cons_cos=%.4f neg_ratio=%.4f valid_anchor=%.4f "
                     "| pattern_sim=%.4f excluded=%.4f "
@@ -657,6 +713,7 @@ def train_one_epoch(
                     "| freq_gate=%.4f freq_delta=%.3e "
                     "| revin_scale=%.4f revin_bias=%.3e "
                     "| cal_grad=%.3e cal_delta=%.3e cal_bias=%.3e "
+                    "| hist_grad=%.3e hist_delta=%.3e hist_gate=%.3f "
                     "| gpu=%.1f/%.1fMB",
                     epoch,
                     batch_index + 1,
@@ -664,6 +721,7 @@ def train_one_epoch(
                     scalar(supervised_loss),
                     scalar(consistency_loss),
                     scalar(calibration_penalty),
+                    scalar(history_adapter_penalty),
                     scalar(total_batch_loss),
                     grad_diag.get("target_node_embedding_grad_norm", 0.0),
                     grad_diag.get("target_time_embedding_grad_norm", 0.0),
@@ -683,6 +741,9 @@ def train_one_epoch(
                     grad_diag.get("output_calibration_grad_norm", 0.0),
                     scalar(calibration_diag.get("calibration_delta_abs_mean", 0.0)) if calibration_diag else 0.0,
                     scalar(calibration_diag.get("calibration_bias_abs_mean", 0.0)) if calibration_diag else 0.0,
+                    grad_diag.get("history_adapter_grad_norm", 0.0),
+                    scalar(history_adapter_diag.get("history_adapter_delta_abs_mean", 0.0)) if history_adapter_diag else 0.0,
+                    scalar(history_adapter_diag.get("history_adapter_gate_mean", 0.0)) if history_adapter_diag else 0.0,
                     allocated,
                     peak,
                 )
@@ -698,6 +759,9 @@ def train_one_epoch(
         "train_consistency_loss": total_consistency / max(total_samples, 1),
         "train_calibration_regularization": (
             total_calibration_regularization / max(total_samples, 1)
+        ),
+        "train_history_adapter_regularization": (
+            total_history_adapter_regularization / max(total_samples, 1)
         ),
         "train_samples_seen": total_samples,
         "train_seconds": elapsed,
@@ -897,6 +961,35 @@ def build_diagnostic_summary(epoch_records, parameter_records, best_epoch, args)
                 "Output calibration parameters barely changed at the best epoch."
             )
 
+    if args.use_history_adapter:
+        history_grad = float(
+            best_record.get("history_adapter_grad_norm", 0.0)
+        )
+        history_delta = float(
+            parameter_record.get("history_adapter_delta_norm", 0.0)
+        )
+        diagnostics["history_adapter"] = {
+            "gate_mean": float(
+                best_record.get("history_adapter_gate_mean", 0.0)
+            ),
+            "correction_abs_mean": float(
+                best_record.get("history_adapter_delta_abs_mean", 0.0)
+            ),
+            "correction_max_abs": float(
+                best_record.get("history_adapter_delta_max_abs", 0.0)
+            ),
+            "gradient_norm": history_grad,
+            "parameter_delta_norm": history_delta,
+        }
+        if history_grad < 1e-10:
+            diagnostics["warnings"].append(
+                "History-conditioned adapter receives almost no gradient at the best epoch."
+            )
+        if history_delta < 1e-10:
+            diagnostics["warnings"].append(
+                "History-conditioned adapter parameters barely changed at the best epoch."
+            )
+
     for group_name in ("target_node_embedding", "target_time_embedding"):
         grad_norm = float(
             best_record.get(group_name + "_grad_norm", 0.0)
@@ -924,6 +1017,11 @@ def main():
         raise ValueError("lambda_cons must be non-negative.")
     if args.calibration_l2 < 0 or args.calibration_horizon_smoothness < 0:
         raise ValueError("Calibration regularization weights must be non-negative.")
+    if (
+        args.history_adapter_l2 < 0
+        or args.history_adapter_horizon_smoothness < 0
+    ):
+        raise ValueError("History-adapter regularization weights must be non-negative.")
 
     timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     run_name = (
@@ -970,6 +1068,7 @@ def main():
         "consistency_enabled": not args.no_consistency,
         "revin_adapter_enabled": args.use_revin_adapter,
         "output_calibration_enabled": args.use_output_calibration,
+        "history_adapter_enabled": args.use_history_adapter,
     })
     safe_json_dump(os.path.join(run_dir, "config.json"), config)
     logger.info("[START] run_dir=%s", run_dir)
@@ -1052,6 +1151,15 @@ def main():
         args.calibration_l2,
         args.calibration_horizon_smoothness,
     )
+    logger.info(
+        "[HISTORY_ADAPTER_CONFIG] enabled=%s | features=last,recent_mean,slope,acceleration,std | "
+        "hidden_dim=%d | max_correction=0.25 | initial_node_gate=0.2 | "
+        "l2=%g | horizon_smoothness=%g",
+        args.use_history_adapter,
+        args.history_adapter_hidden_dim,
+        args.history_adapter_l2,
+        args.history_adapter_horizon_smoothness,
+    )
 
     batch_jsonl_path = os.path.join(run_dir, "batch_metrics.jsonl")
     epoch_records = []
@@ -1102,18 +1210,21 @@ def main():
         })
 
         logger.info(
-            "[EPOCH] %03d | train=%.6f (sup=%.6f cons=%.6f calreg=%.6f) | "
+            "[EPOCH] %03d | train=%.6f "
+            "(sup=%.6f cons=%.6f calreg=%.6f histreg=%.6f) | "
             "valid_mae=%.6f valid_rmse=%.6f | "
             "grad(node/time/freq)=%.3e/%.3e/%.3e | "
             "param_delta(node/time/freq)=%.3e/%.3e/%.3e | "
             "freq_ratio=%.4f | revin_grad=%.3e revin_delta=%.3e "
             "revin_scale=%.4f | cal_grad=%.3e cal_delta=%.3e "
-            "cal_scale=%.4f | seconds=%.2f",
+            "cal_scale=%.4f | hist_grad=%.3e hist_delta=%.3e "
+            "hist_correction=%.3e hist_gate=%.3f | seconds=%.2f",
             epoch,
             train_result["train_loss"],
             train_result["train_supervised_loss"],
             train_result["train_consistency_loss"],
             train_result["train_calibration_regularization"],
+            train_result["train_history_adapter_regularization"],
             valid_result["valid_mae"],
             valid_result["valid_rmse"],
             train_result.get("target_node_embedding_grad_norm", 0.0),
@@ -1129,6 +1240,10 @@ def main():
             train_result.get("output_calibration_grad_norm", 0.0),
             parameter_changes.get("output_calibration_delta_norm", 0.0),
             train_result.get("calibration_scale_mean", 1.0),
+            train_result.get("history_adapter_grad_norm", 0.0),
+            parameter_changes.get("history_adapter_delta_norm", 0.0),
+            train_result.get("history_adapter_delta_abs_mean", 0.0),
+            train_result.get("history_adapter_gate_mean", 0.0),
             train_result["train_seconds"],
         )
 

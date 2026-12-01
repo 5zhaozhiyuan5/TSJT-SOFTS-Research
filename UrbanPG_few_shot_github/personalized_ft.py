@@ -261,6 +261,106 @@ class NodeHorizonOutputCalibration(nn.Module):
         return l2, smoothness
 
 
+class HistoryConditionedResidualAdapter(nn.Module):
+    """Predict a bounded, history-dependent residual for each node/horizon.
+
+    A small MLP is shared across nodes and uses only causal summaries of the
+    observed traffic window. A learned node gate makes the correction
+    personalized while keeping the backbone input and frozen prediction head
+    unchanged.
+    """
+
+    def __init__(
+        self,
+        num_nodes,
+        input_len,
+        output_len,
+        hidden_dim=32,
+        max_correction=0.25,
+        initial_gate=0.2,
+    ):
+        super().__init__()
+        if int(num_nodes) <= 0 or int(output_len) <= 0:
+            raise ValueError("num_nodes and output_len must be positive.")
+        if int(input_len) < 7:
+            raise ValueError("input_len must be at least 7 for history features.")
+        if int(hidden_dim) <= 0 or max_correction <= 0:
+            raise ValueError("hidden_dim and max_correction must be positive.")
+        if not 0.0 < initial_gate < 1.0:
+            raise ValueError("initial_gate must be between 0 and 1.")
+
+        self.num_nodes = int(num_nodes)
+        self.input_len = int(input_len)
+        self.output_len = int(output_len)
+        self.max_correction = float(max_correction)
+        self.correction_mlp = nn.Sequential(
+            nn.Linear(5, int(hidden_dim)),
+            nn.GELU(),
+            nn.Linear(int(hidden_dim), self.output_len),
+        )
+        nn.init.zeros_(self.correction_mlp[-1].weight)
+        nn.init.zeros_(self.correction_mlp[-1].bias)
+        gate_logit = math.log(initial_gate / (1.0 - initial_gate))
+        self.node_gate_logits = nn.Parameter(
+            torch.full((1, 1, self.num_nodes, 1), gate_logit)
+        )
+
+    def history_features(self, traffic):
+        if traffic.ndim != 3 or traffic.shape[1] != self.input_len:
+            raise ValueError(
+                "traffic must have shape [B,{},N], got {}".format(
+                    self.input_len, tuple(traffic.shape)
+                )
+            )
+        if traffic.shape[2] != self.num_nodes:
+            raise ValueError(
+                "Expected {} nodes, got {}".format(
+                    self.num_nodes, traffic.shape[2]
+                )
+            )
+        recent = traffic[:, -4:, :]
+        recent_slope = (traffic[:, -1, :] - traffic[:, -4, :]) / 3.0
+        previous_slope = (traffic[:, -4, :] - traffic[:, -7, :]) / 3.0
+        acceleration = recent_slope - previous_slope
+        features = torch.stack(
+            [
+                traffic[:, -1, :],
+                recent.mean(dim=1),
+                recent_slope,
+                acceleration,
+                traffic.std(dim=1, unbiased=False),
+            ],
+            dim=-1,
+        )
+        return features
+
+    def forward(self, traffic):
+        features = self.history_features(traffic)
+        raw_correction = self.correction_mlp(features)
+        node_gate = torch.sigmoid(self.node_gate_logits)
+        correction = (
+            self.max_correction
+            * torch.tanh(raw_correction).transpose(1, 2).unsqueeze(-1)
+            * node_gate
+        )
+        diagnostics = {
+            "history_adapter_gate_mean": node_gate.detach().mean(),
+            "history_adapter_delta_abs_mean": correction.detach().abs().mean(),
+            "history_adapter_delta_max_abs": correction.detach().abs().max(),
+        }
+        return correction, diagnostics
+
+    def regularization_terms(self, correction):
+        l2 = correction.square().mean()
+        if self.output_len > 1:
+            smoothness = (
+                correction[:, 1:] - correction[:, :-1]
+            ).square().mean()
+        else:
+            smoothness = l2.new_zeros(())
+        return l2, smoothness
+
+
 def make_weak_traffic_view(x, noise_std=0.02, scale_std=0.01):
     """Create a weak view by perturbing traffic only; time features stay intact.
 

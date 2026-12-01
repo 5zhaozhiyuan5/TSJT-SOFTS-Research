@@ -2,15 +2,16 @@
 
 This subclass leaves the pretrained convolution, STCA encoder and prediction
 head untouched. It adds optional frequency-conditioned, reversible-
-normalization, and node-by-horizon output-calibration adapters to target
-fine-tuning, and exposes a prompt-conditioned feature for the auxiliary
-consistency objective.
+normalization, node-by-horizon output-calibration, and history-conditioned
+residual adapters to target fine-tuning, and exposes a prompt-conditioned
+feature for the auxiliary consistency objective.
 """
 import torch
 
 from model_fine import UrbanPG
 from personalized_ft import (
     FrequencyAwareTemporalPrompt,
+    HistoryConditionedResidualAdapter,
     NodeHorizonOutputCalibration,
     PersonalizedRevIN,
 )
@@ -32,6 +33,8 @@ class UrbanPGPersonalizedFT(UrbanPG):
         freq_alpha_init=0.05,
         use_revin_adapter=False,
         use_output_calibration=False,
+        use_history_adapter=False,
+        history_adapter_hidden_dim=32,
     ):
         super().__init__(
             device=device,
@@ -55,6 +58,16 @@ class UrbanPGPersonalizedFT(UrbanPG):
                 output_len=output_len,
             )
             if use_output_calibration
+            else None
+        )
+        self.history_adapter = (
+            HistoryConditionedResidualAdapter(
+                num_nodes=num_nodes,
+                input_len=input_len,
+                output_len=output_len,
+                hidden_dim=history_adapter_hidden_dim,
+            )
+            if use_history_adapter
             else None
         )
         self.freq_prompt = (
@@ -164,6 +177,13 @@ class UrbanPGPersonalizedFT(UrbanPG):
             prediction, calibration_diagnostics = self.output_calibration(
                 prediction
             )
+        history_adapter_diagnostics = None
+        history_adapter_correction = None
+        if self.history_adapter is not None:
+            history_adapter_correction, history_adapter_diagnostics = (
+                self.history_adapter(x[..., 0])
+            )
+            prediction = prediction + history_adapter_correction
 
         if not return_aux:
             return prediction
@@ -177,6 +197,8 @@ class UrbanPGPersonalizedFT(UrbanPG):
             "revin_stats": revin_stats,
             "revin_diagnostics": revin_diagnostics,
             "output_calibration_diagnostics": calibration_diagnostics,
+            "history_adapter_diagnostics": history_adapter_diagnostics,
+            "history_adapter_correction": history_adapter_correction,
             "rpr_diagnostics": {
                 "rpr_replace_probability": float(self.p),
                 "rpr_shared_strategy_probability": float(self.alpha),

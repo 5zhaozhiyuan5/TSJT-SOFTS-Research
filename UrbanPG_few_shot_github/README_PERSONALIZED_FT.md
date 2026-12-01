@@ -44,6 +44,18 @@ replace the UrbanPG general backbone or rewrite STCA.
    `--use_output_calibration`; tune the penalties with `--calibration_l2` and
    `--calibration_horizon_smoothness`.
 
+6. **Optional history-conditioned residual adapter**
+   (`personalized_ft.py`, `HistoryConditionedResidualAdapter`): a shared small
+   MLP reads causal per-node history summaries (last value, recent mean,
+   slope, acceleration, and volatility) and predicts a bounded correction
+   for each forecast horizon. A learned per-node gate personalizes that
+   correction. The adapter adds to the frozen model output without changing
+   the backbone input and starts with a zero correction. Enable it with
+   `--use_history_adapter`.
+   Its input-window-conditioned gate follows the shift-aware calibration
+   direction in [DynaTTA (ICML 2025)](https://openreview.net/pdf?id=a399SmgWGl),
+   while this supervised fine-tuning version uses no online test feedback.
+
 ## Run
 
 From UrbanPG_few_shot_github:
@@ -65,14 +77,15 @@ folder and node count (CAD5: 211, CAD3: 480).
 Use the same seed, data split, source checkpoint, optimizer, and training
 budget for every run.
 
-| Run | Frequency prompt | Pattern consistency | RevIN adapter | Output calibration | Command switch |
-|---|---:|---:|---:|---:|---|
-| Fine-tuning control | off | off | off | off | --no_freq_prompt --no_consistency |
-| Frequency only | on | off | off | off | --no_consistency |
-| Consistency only | off | on | off | off | --no_freq_prompt |
-| Full method | on | on | off | off | no disabling flags |
-| RevIN ablation | varies | varies | on | off | --use_revin_adapter |
-| Output calibration | varies | off | off | on | --use_output_calibration --no_consistency |
+| Run | Frequency prompt | Pattern consistency | RevIN adapter | Output calibration | History adapter | Command switch |
+|---|---:|---:|---:|---:|---:|---|
+| Fine-tuning control | off | off | off | off | off | --no_freq_prompt --no_consistency |
+| Frequency only | on | off | off | off | off | --no_consistency |
+| Consistency only | off | on | off | off | off | --no_freq_prompt |
+| Full method | on | on | off | off | off | no disabling flags |
+| RevIN ablation | varies | varies | on | off | off | --use_revin_adapter |
+| Output calibration | varies | off | off | on | off | --use_output_calibration --no_consistency |
+| History adapter | varies | off | off | off | on | --use_history_adapter --no_consistency |
 
 The no-module run is the clean control under the same new runner. The untouched
 official train_fine.py can additionally be reported as the repository's
@@ -113,6 +126,10 @@ its parameters, and changes the prompt representation.
 When output calibration is enabled, logs also include calibration scale and
 bias ranges, mean correction size, gradient/update norms, and the weighted
 shrinkage and horizon-smoothness penalties.
+
+When the history adapter is enabled, logs include the learned node-gate mean,
+per-batch correction magnitude, gradient/update norms, and regularization
+terms.
 
 ## Smoke test
 
