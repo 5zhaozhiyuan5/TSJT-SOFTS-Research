@@ -190,6 +190,77 @@ class PersonalizedRevIN(nn.Module):
         return restored.unsqueeze(-1)
 
 
+class NodeHorizonOutputCalibration(nn.Module):
+    """Small identity-initialized output calibration for target fine-tuning.
+
+    A separate bounded affine correction is learned for every node and
+    forecast horizon. It acts after the frozen UrbanPG regression head, so the
+    pretrained backbone continues to receive the input distribution it saw
+    during pretraining.
+    """
+
+    def __init__(self, num_nodes, output_len, max_log_scale=0.25, max_bias=0.25):
+        super().__init__()
+        if int(num_nodes) <= 0 or int(output_len) <= 0:
+            raise ValueError("num_nodes and output_len must be positive.")
+        if max_log_scale <= 0 or max_bias <= 0:
+            raise ValueError("Calibration bounds must be positive.")
+
+        self.num_nodes = int(num_nodes)
+        self.output_len = int(output_len)
+        self.max_log_scale = float(max_log_scale)
+        self.max_bias = float(max_bias)
+        shape = (1, self.output_len, self.num_nodes, 1)
+        self.raw_log_scale = nn.Parameter(torch.zeros(shape))
+        self.raw_bias = nn.Parameter(torch.zeros(shape))
+
+    def effective_parameters(self):
+        log_scale = self.max_log_scale * torch.tanh(self.raw_log_scale)
+        bias = self.max_bias * torch.tanh(self.raw_bias)
+        return log_scale, bias
+
+    def forward(self, prediction):
+        if (
+            prediction.ndim != 4
+            or prediction.shape[1] != self.output_len
+            or prediction.shape[2] != self.num_nodes
+            or prediction.shape[3] != 1
+        ):
+            raise ValueError(
+                "prediction must have shape [B,{}, {},1], got {}".format(
+                    self.output_len,
+                    self.num_nodes,
+                    tuple(prediction.shape),
+                )
+            )
+        log_scale, bias = self.effective_parameters()
+        calibrated = prediction * torch.exp(log_scale) + bias
+        diagnostics = {
+            "calibration_scale_mean": torch.exp(log_scale).detach().mean(),
+            "calibration_scale_min": torch.exp(log_scale).detach().min(),
+            "calibration_scale_max": torch.exp(log_scale).detach().max(),
+            "calibration_bias_abs_mean": bias.detach().abs().mean(),
+            "calibration_delta_abs_mean": (
+                calibrated.detach() - prediction.detach()
+            ).abs().mean(),
+        }
+        return calibrated, diagnostics
+
+    def regularization_terms(self):
+        """Return shrinkage and horizon-smoothness penalties."""
+        log_scale, bias = self.effective_parameters()
+        l2 = log_scale.square().mean() + bias.square().mean()
+        if self.output_len > 1:
+            smoothness = (
+                log_scale[:, 1:] - log_scale[:, :-1]
+            ).square().mean() + (
+                bias[:, 1:] - bias[:, :-1]
+            ).square().mean()
+        else:
+            smoothness = l2.new_zeros(())
+        return l2, smoothness
+
+
 def make_weak_traffic_view(x, noise_std=0.02, scale_std=0.01):
     """Create a weak view by perturbing traffic only; time features stay intact.
 

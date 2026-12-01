@@ -1,14 +1,19 @@
 """UrbanPG target-city fine-tuning adapter.
 
 This subclass leaves the pretrained convolution, STCA encoder and prediction
-head untouched. It adds optional frequency-conditioned and reversible
-normalization adapters to target fine-tuning and exposes a prompt-conditioned
-feature for the auxiliary consistency objective.
+head untouched. It adds optional frequency-conditioned, reversible-
+normalization, and node-by-horizon output-calibration adapters to target
+fine-tuning, and exposes a prompt-conditioned feature for the auxiliary
+consistency objective.
 """
 import torch
 
 from model_fine import UrbanPG
-from personalized_ft import FrequencyAwareTemporalPrompt, PersonalizedRevIN
+from personalized_ft import (
+    FrequencyAwareTemporalPrompt,
+    NodeHorizonOutputCalibration,
+    PersonalizedRevIN,
+)
 
 
 class UrbanPGPersonalizedFT(UrbanPG):
@@ -26,6 +31,7 @@ class UrbanPGPersonalizedFT(UrbanPG):
         freq_hidden_dim=64,
         freq_alpha_init=0.05,
         use_revin_adapter=False,
+        use_output_calibration=False,
     ):
         super().__init__(
             device=device,
@@ -41,6 +47,14 @@ class UrbanPGPersonalizedFT(UrbanPG):
         self.revin_adapter = (
             PersonalizedRevIN(num_nodes=num_nodes)
             if use_revin_adapter
+            else None
+        )
+        self.output_calibration = (
+            NodeHorizonOutputCalibration(
+                num_nodes=num_nodes,
+                output_len=output_len,
+            )
+            if use_output_calibration
             else None
         )
         self.freq_prompt = (
@@ -145,6 +159,11 @@ class UrbanPGPersonalizedFT(UrbanPG):
             prediction = self.revin_adapter.denormalize(
                 prediction, revin_stats
             )
+        calibration_diagnostics = None
+        if self.output_calibration is not None:
+            prediction, calibration_diagnostics = self.output_calibration(
+                prediction
+            )
 
         if not return_aux:
             return prediction
@@ -157,6 +176,7 @@ class UrbanPGPersonalizedFT(UrbanPG):
             "freq_diagnostics": freq_diagnostics,
             "revin_stats": revin_stats,
             "revin_diagnostics": revin_diagnostics,
+            "output_calibration_diagnostics": calibration_diagnostics,
             "rpr_diagnostics": {
                 "rpr_replace_probability": float(self.p),
                 "rpr_shared_strategy_probability": float(self.alpha),

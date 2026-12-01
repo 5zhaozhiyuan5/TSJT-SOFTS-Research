@@ -35,6 +35,15 @@ replace the UrbanPG general backbone or rewrite STCA.
    normalization-and-denormalization idea from [RevIN (ICLR 2022)](https://openreview.net/pdf?id=cGDAkQo1C0p)
    to the target-node traffic channel.
 
+5. **Optional node-by-horizon output calibration**
+   (`personalized_ft.py`, `NodeHorizonOutputCalibration`): adds a bounded
+   affine correction after the frozen regression head for each target node
+   and forecast horizon. It starts as an identity mapping, preserves the
+   pretrained backbone's input distribution, and uses shrinkage plus
+   adjacent-horizon smoothness penalties. Enable it with
+   `--use_output_calibration`; tune the penalties with `--calibration_l2` and
+   `--calibration_horizon_smoothness`.
+
 ## Run
 
 From UrbanPG_few_shot_github:
@@ -56,13 +65,14 @@ folder and node count (CAD5: 211, CAD3: 480).
 Use the same seed, data split, source checkpoint, optimizer, and training
 budget for every run.
 
-| Run | Frequency prompt | Pattern consistency | RevIN adapter | Command switch |
-|---|---:|---:|---:|---|
-| Fine-tuning control | off | off | off | --no_freq_prompt --no_consistency |
-| Frequency only | on | off | off | --no_consistency |
-| Consistency only | off | on | off | --no_freq_prompt |
-| Full method | on | on | off | no disabling flags |
-| RevIN ablation | varies | varies | on | --use_revin_adapter |
+| Run | Frequency prompt | Pattern consistency | RevIN adapter | Output calibration | Command switch |
+|---|---:|---:|---:|---:|---|
+| Fine-tuning control | off | off | off | off | --no_freq_prompt --no_consistency |
+| Frequency only | on | off | off | off | --no_consistency |
+| Consistency only | off | on | off | off | --no_freq_prompt |
+| Full method | on | on | off | off | no disabling flags |
+| RevIN ablation | varies | varies | on | off | --use_revin_adapter |
+| Output calibration | varies | off | off | on | --use_output_calibration --no_consistency |
 
 The no-module run is the clean control under the same new runner. The untouched
 official train_fine.py can additionally be reported as the repository's
@@ -99,6 +109,10 @@ replacement probabilities and shared-embedding updates; gradient norms
 before/after clipping; and module-wise parameter changes. A small loss alone is not evidence
 that a new module is useful: inspect whether it receives gradients, updates
 its parameters, and changes the prompt representation.
+
+When output calibration is enabled, logs also include calibration scale and
+bias ranges, mean correction size, gradient/update norms, and the weighted
+shrinkage and horizon-smoothness penalties.
 
 ## Smoke test
 
