@@ -726,6 +726,17 @@ def main():
     os.makedirs(run_dir, exist_ok=True)
     logger = make_logger(run_dir)
 
+    def log_uncaught_exception(exc_type, exc_value, exc_traceback):
+        logger.error(
+            "[UNCAUGHT_EXCEPTION] type=%s value=%s",
+            getattr(exc_type, "__name__", str(exc_type)),
+            exc_value,
+            exc_info=(exc_type, exc_value, exc_traceback),
+        )
+        sys.__excepthook__(exc_type, exc_value, exc_traceback)
+
+    sys.excepthook = log_uncaught_exception
+
     set_seed(args.seed)
     if args.device.startswith("cuda") and not torch.cuda.is_available():
         logger.warning("[DEVICE_FALLBACK] CUDA requested but unavailable; using CPU.")
