@@ -1,0 +1,46 @@
+{
+  "experiment": "UrbanPG iteration 04 history-conditioned residual adapter",
+  "branch": "experiment/urbanpg-frequency-consistency-ft-20261201",
+  "code_commit": "8cd990ecaebc1423193877d79fa6ffbc7e5d7b40",
+  "dataset": "CAD5_few_shot",
+  "city": "CA-D5",
+  "seed": 6666,
+  "batch_size": 16,
+  "epochs_max": 500,
+  "early_stopping_patience": 100,
+  "variants": [
+    "history_adapter_only",
+    "frequency_history_adapter"
+  ],
+  "pretrained_checkpoint": "/home/zhaozhiyuan/urbanpg_fewshot_20261129/checkpoints/source_pretrain_seed6666_attempt3/best_model.pth",
+  "pretrained_checkpoint_sha256": "630a1c3a25648e3cde7c2e457c058cc9f92f266fc18c1b5b326aa2677a8e6fbe3",
+  "pretraining_reused": true,
+  "server_downloads_or_installs": false,
+  "history_adapter": {
+    "causal_features": [
+      "last_value",
+      "recent_four_step_mean",
+      "recent_slope",
+      "slope_acceleration",
+      "history_standard_deviation"
+    ],
+    "hidden_dim": 32,
+    "max_correction": 0.25,
+    "initial_node_gate": 0.2,
+    "zero_initialized_output": true,
+    "l2_weight": 0.1,
+    "horizon_smoothness_weight": 0.1
+  },
+  "paper_ca_d5": {
+    "mae": 12.7,
+    "rmse": 21.07,
+    "mape_percent": 16.41
+  },
+  "success_thresholds": {
+    "mae_max": 12.446,
+    "rmse_max": 20.6486,
+    "mape_tracked": true
+  },
+  "server_experiment_root": "/home/zhaozhiyuan/urbanpg_frequency_consistency_ft_20261201/iteration_04_history_conditioned_residual",
+  "local_log_root": "D:\\模型日志\\UrbanPG-Frequency-Consistency-FT-20261201\\iteration_04_history_conditioned_residual"
+}
