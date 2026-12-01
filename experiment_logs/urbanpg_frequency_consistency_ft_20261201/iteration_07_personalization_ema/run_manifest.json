@@ -1,0 +1,42 @@
+{
+  "experiment": "UrbanPG iteration 07 personalized-parameter EMA",
+  "branch": "experiment/urbanpg-frequency-consistency-ft-20261201",
+  "code_commit": "d9b8cede092ecd5ff75ef4b5fa2890f860612c2f",
+  "dataset": "CAD5_few_shot",
+  "city": "CA-D5",
+  "seed": 6666,
+  "batch_size": 16,
+  "epochs_max": 500,
+  "early_stopping_patience": 100,
+  "variants": [
+    {
+      "name": "frequency_consistency_control",
+      "ema_personalization": false
+    },
+    {
+      "name": "frequency_consistency_ema099",
+      "ema_personalization": true,
+      "ema_decay": 0.99,
+      "ema_update_frequency": "each_optimizer_step"
+    }
+  ],
+  "pretrained_checkpoint": "/home/zhaozhiyuan/urbanpg_fewshot_20261129/checkpoints/source_pretrain_seed6666_attempt3/best_model.pth",
+  "pretrained_checkpoint_sha256": "630a1c3a25648e3cde7c2e457c058cc9f92f266fc18c1b5b326aa2677a8e6fbe3",
+  "pretraining_reused": true,
+  "server_downloads_or_installs": false,
+  "checkpoint_selection": "validation_mae",
+  "paper_ca_d5": {
+    "mae": 12.7,
+    "rmse": 21.07,
+    "mape_percent": 16.41
+  },
+  "success_thresholds": {
+    "mae_max": 12.446,
+    "rmse_max": 20.6486,
+    "mape_tracked": true
+  },
+  "server_experiment_root": "/home/zhaozhiyuan/urbanpg_frequency_consistency_ft_20261201/iteration_07_personalization_ema",
+  "local_log_root": "D:\\模型日志\\UrbanPG-Frequency-Consistency-FT-20261201\\iteration_07_personalization_ema",
+  "run_status": "prepared",
+  "results": []
+}
