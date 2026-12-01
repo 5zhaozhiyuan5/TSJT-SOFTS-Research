@@ -51,6 +51,7 @@ class UrbanPGPersonalizedFT(UrbanPG):
             model_p=model_p,
         )
         self.use_freq_prompt = bool(use_freq_prompt)
+        self._rpr_generator = None
         self.revin_adapter = (
             PersonalizedRevIN(num_nodes=num_nodes)
             if use_revin_adapter
@@ -95,6 +96,39 @@ class UrbanPGPersonalizedFT(UrbanPG):
             if use_regression_lora
             else None
         )
+
+    def set_rpr_seed(self, seed):
+        """Set a dedicated random stream for RPR node replacement."""
+        self._rpr_generator = torch.Generator(device=self.node_emb.device)
+        self._rpr_generator.manual_seed(int(seed))
+
+    def apply_rpr(self, embeddings, training=True):
+        """RPR with an optional isolated RNG stream.
+
+        When no dedicated generator is configured, preserve the original
+        UrbanPG implementation and global-RNG behavior.
+        """
+        if self._rpr_generator is None:
+            return super().apply_rpr(embeddings, training=training)
+        if not training or self.p == 0:
+            return embeddings
+
+        num_nodes, emb_dim = embeddings.shape
+        device = embeddings.device
+        replace_mask = torch.rand(
+            num_nodes, 1, device=device, generator=self._rpr_generator
+        ) < self.p
+        strategy_mask = torch.rand(
+            num_nodes, 1, device=device, generator=self._rpr_generator
+        ) < self.alpha
+        random_idx = torch.randint(
+            0, num_nodes, (num_nodes,), device=device,
+            generator=self._rpr_generator,
+        )
+        random_emb = embeddings[random_idx]
+        shared_emb = self.shared_embed.expand(num_nodes, -1)
+        replace_emb = torch.where(strategy_mask, shared_emb, random_emb)
+        return torch.where(replace_mask, replace_emb, embeddings)
 
     def _prepare_input(self, x, revin_stats=None):
         if self.revin_adapter is None:
@@ -144,22 +178,30 @@ class UrbanPGPersonalizedFT(UrbanPG):
         return node_embedding_base, node_prompt
 
     def get_prompt_context(
-        self, x, node_emb_override=None, revin_stats=None
+        self,
+        x,
+        node_emb_override=None,
+        revin_stats=None,
+        include_node_prompt=True,
     ):
         """Return the prompt-conditioned representation entering STCA.
 
-        This computes only the frozen input projection and the existing STCA
-        normalization/modulation input; it does not execute STCA a second time.
+        Full mode preserves the original representation. Dynamic mode removes
+        the static node-identity prompt so cross-view consistency focuses on
+        traffic-conditioned and temporal-prompt information.
         """
         model_input, _, _ = self._prepare_input(x, revin_stats=revin_stats)
-        node_embedding_base, node_prompt = self._get_node_prompt(
-            model_input, training=False, node_emb_override=node_emb_override
-        )
         temporal_prompt, _ = self._temporal_prompt(model_input)
         projected_traffic = self.conv(model_input[..., 0:1])
         normalized_traffic = self.st_module.norm1(projected_traffic)
-        prompt_context = normalized_traffic * (1.0 + temporal_prompt) + node_prompt
-        return prompt_context
+        dynamic_context = normalized_traffic * (1.0 + temporal_prompt)
+        if not include_node_prompt:
+            return dynamic_context
+
+        node_embedding_base, node_prompt = self._get_node_prompt(
+            model_input, training=False, node_emb_override=node_emb_override
+        )
+        return dynamic_context + node_prompt
 
     def forward(
         self,
@@ -211,9 +253,28 @@ class UrbanPGPersonalizedFT(UrbanPG):
             return prediction
 
         normalized_traffic = self.st_module.norm1(projected_traffic)
-        prompt_context = normalized_traffic * (1.0 + temporal_prompt) + node_prompt
+        dynamic_prompt_context = normalized_traffic * (1.0 + temporal_prompt)
+        prompt_context = dynamic_prompt_context + node_prompt
+        def rms(value):
+            return value.detach().float().square().mean().sqrt()
+
+        prompt_component_diagnostics = {
+            "prompt_traffic_rms": rms(normalized_traffic),
+            "prompt_temporal_rms": rms(temporal_prompt),
+            "prompt_node_rms": rms(node_prompt),
+            "prompt_dynamic_rms": rms(dynamic_prompt_context),
+            "prompt_full_rms": rms(prompt_context),
+            "prompt_node_to_dynamic_ratio": (
+                rms(node_prompt) / (rms(dynamic_prompt_context) + 1e-8)
+            ),
+            "prompt_temporal_to_traffic_ratio": (
+                rms(temporal_prompt) / (rms(normalized_traffic) + 1e-8)
+            ),
+        }
         auxiliary = {
             "prompt_context": prompt_context,
+            "dynamic_prompt_context": dynamic_prompt_context,
+            "prompt_component_diagnostics": prompt_component_diagnostics,
             "node_emb_used": node_embedding_base,
             "freq_diagnostics": freq_diagnostics,
             "revin_stats": revin_stats,
