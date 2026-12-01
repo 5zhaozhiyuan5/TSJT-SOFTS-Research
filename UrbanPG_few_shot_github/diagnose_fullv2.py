@@ -145,7 +145,9 @@ def collect_pattern_reservoir(loader, max_vectors, seed):
 
     count = min(seen, max_vectors)
     reservoir = reservoir[:count]
-    similarities = np.matmul(reservoir, reservoir.T)
+    similarities = np.clip(
+        np.matmul(reservoir, reservoir.T), -1.0, 1.0
+    )
     upper = similarities[np.triu_indices(count, k=1)]
     if upper.size == 0:
         raise RuntimeError("No off-diagonal pattern pairs were available.")
