@@ -13,6 +13,7 @@ run_one() {
   local name="$1"
   shift
   local save_dir="$OUT/$name"
+  local console_log="$OUT/${name}_console.log"
   mkdir -p "$OUT"
   echo "[START] $name $(date -Is)" | tee -a "$ROOT/runner.log"
   "$PYTHON" train_fine_personalized.py \
@@ -23,7 +24,7 @@ run_one() {
     --input_len 12 --output_len 12 \
     --batch_size 16 --learning_rate 0.001 --weight_decay 0.0001 \
     --epochs 500 --es_patience 100 --seed 6666 \
-    --save_dir "$save_dir" "$@" 2>&1 | tee "$OUT/$name/console.log"
+    --save_dir "$save_dir" "$@" 2>&1 | tee "$console_log"
   echo "[COMPLETE] $name $(date -Is)" | tee -a "$ROOT/runner.log"
 }
 
