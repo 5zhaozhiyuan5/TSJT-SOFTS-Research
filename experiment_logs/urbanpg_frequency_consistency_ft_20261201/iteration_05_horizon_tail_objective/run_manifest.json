@@ -9,17 +9,50 @@
   "epochs_max": 500,
   "early_stopping_patience": 100,
   "variants": [
-    {"name": "horizon_control", "late_horizon_boost": 0.0, "rmse_loss_weight": 0.0},
-    {"name": "late_horizon_rmse", "late_horizon_boost": 0.5, "rmse_loss_weight": 0.2}
+    {
+      "name": "horizon_control",
+      "late_horizon_boost": 0.0,
+      "rmse_loss_weight": 0.0
+    },
+    {
+      "name": "late_horizon_rmse",
+      "late_horizon_boost": 0.5,
+      "rmse_loss_weight": 0.2
+    }
   ],
   "pretrained_checkpoint": "/home/zhaozhiyuan/urbanpg_fewshot_20261129/checkpoints/source_pretrain_seed6666_attempt3/best_model.pth",
   "pretrained_checkpoint_sha256": "630a1c3a25648e3cde7c2e457c058cc9f92f266fc18c1b5b326aa2677a8e6fbe3",
   "pretraining_reused": true,
   "server_downloads_or_installs": false,
   "checkpoint_selection": "validation_mae",
-  "paper_ca_d5": {"mae": 12.70, "rmse": 21.07, "mape_percent": 16.41},
-  "success_thresholds": {"mae_max": 12.446, "rmse_max": 20.6486, "mape_tracked": true},
+  "paper_ca_d5": {
+    "mae": 12.7,
+    "rmse": 21.07,
+    "mape_percent": 16.41
+  },
+  "success_thresholds": {
+    "mae_max": 12.446,
+    "rmse_max": 20.6486,
+    "mape_tracked": true
+  },
   "server_experiment_root": "/home/zhaozhiyuan/urbanpg_frequency_consistency_ft_20261201/iteration_05_horizon_tail_objective",
-  "local_log_root": "D:\\模型日志\\UrbanPG-Frequency-Consistency-FT-20261201\\iteration_05_horizon_tail_objective"
+  "local_log_root": "D:\\模型日志\\UrbanPG-Frequency-Consistency-FT-20261201\\iteration_05_horizon_tail_objective",
+  "run_status": "completed",
+  "completed_at": "2026-12-01T15:54:58+08:00",
+  "results": [
+    {
+      "variant": "horizon_control",
+      "best_epoch": 177,
+      "test_mae": 12.5845909,
+      "test_rmse": 21.2247849,
+      "test_mape_percent": 15.2559072
+    },
+    {
+      "variant": "late_horizon_rmse",
+      "best_epoch": 158,
+      "test_mae": 12.6511574,
+      "test_rmse": 21.2823448,
+      "test_mape_percent": 15.3030545
+    }
+  ]
 }
-
