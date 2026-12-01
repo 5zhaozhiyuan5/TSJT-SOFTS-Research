@@ -15,6 +15,7 @@ python diagnose_fullv2.py \
 import argparse
 import json
 import os
+import pickle
 import random
 
 import numpy as np
@@ -315,18 +316,26 @@ def main():
     os.makedirs(args.output_dir, exist_ok=True)
     print("[DATA] loading training split only: {}".format(data_dir))
 
-    shuffled_loader, _, _, _ = util.load_data_with_dataloader(
+    data_path = os.path.join(
         data_dir,
-        args.batch_size,
-        args.input_len,
-        args.output_len,
-        args.batch_size,
-        args.batch_size,
-        train_generator=torch.Generator(device="cpu").manual_seed(args.seed),
-        num_workers=0,
+        "data_in_{}_out_{}.pkl".format(args.input_len, args.output_len),
+    )
+    index_path = os.path.join(
+        data_dir,
+        "index_in_{}_out_{}.pkl".format(args.input_len, args.output_len),
+    )
+    with open(data_path, "rb") as handle:
+        data_file = pickle.load(handle)
+    with open(index_path, "rb") as handle:
+        index = pickle.load(handle)
+
+    # Construct only the training-window dataset. Validation and test indices
+    # are deliberately not instantiated or iterated by this diagnostic.
+    train_dataset = util.TrafficFlowDataset(
+        data_file["processed_data"], index, "train"
     )
     sequential_loader = DataLoader(
-        shuffled_loader.dataset,
+        train_dataset,
         batch_size=args.batch_size,
         shuffle=False,
         num_workers=0,
@@ -391,7 +400,7 @@ def main():
         "representation": representation_report,
         "checkpoints": checkpoint_report,
         "data_leakage_guard": (
-            "Only the training split was read. Validation and test splits were not loaded."
+            "Only training indices/windows were instantiated and iterated; validation/test indices were not used."
         ),
     }
     json_path = os.path.join(args.output_dir, "fullv2_diagnostic.json")
