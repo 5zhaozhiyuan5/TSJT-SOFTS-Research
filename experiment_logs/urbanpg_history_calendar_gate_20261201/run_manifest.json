@@ -1,0 +1,28 @@
+{
+  "experiment": "urbanpg_history_calendar_gate_20261201",
+  "branch": "experiment/urbanpg-history-calendar-gate-20261201",
+  "dataset": "CA-D5_few_shot",
+  "target_nodes": 211,
+  "seed": 6666,
+  "batch_size": 16,
+  "pretraining": false,
+  "pretrained_checkpoint": "/home/zhaozhiyuan/urbanpg_fewshot_20261129/checkpoints/source_pretrain_seed6666_attempt3/best_model.pth",
+  "base_method": "frequency prompt plus history-conditioned residual adapter with dynamic gate; no pattern consistency",
+  "new_component": "cyclic time-of-day and weekday context added only to the bounded per-window/per-horizon gate; gate offset output zero-initialized",
+  "other_components": {
+    "revin_adapter": false,
+    "output_calibration": false,
+    "regression_lora": false,
+    "ema": false
+  },
+  "paper_ca_d5": {
+    "mae": 12.7,
+    "rmse": 21.07,
+    "mape_percent": 16.41
+  },
+  "joint_two_percent_thresholds": {
+    "mae_max": 12.446,
+    "rmse_max": 20.6486
+  },
+  "test_evaluation": "once after validation-MAE checkpoint selection"
+}

@@ -37,6 +37,7 @@ class UrbanPGPersonalizedFT(UrbanPG):
         use_history_adapter=False,
         history_adapter_hidden_dim=32,
         history_adapter_dynamic_gate=False,
+        history_adapter_calendar_gate=False,
         use_regression_lora=False,
         regression_lora_rank=4,
         regression_lora_alpha=4.0,
@@ -52,6 +53,7 @@ class UrbanPGPersonalizedFT(UrbanPG):
             model_p=model_p,
         )
         self.use_freq_prompt = bool(use_freq_prompt)
+        self.history_adapter_calendar_gate = bool(history_adapter_calendar_gate)
         self.revin_adapter = (
             PersonalizedRevIN(num_nodes=num_nodes)
             if use_revin_adapter
@@ -72,6 +74,7 @@ class UrbanPGPersonalizedFT(UrbanPG):
                 output_len=output_len,
                 hidden_dim=history_adapter_hidden_dim,
                 dynamic_gate=history_adapter_dynamic_gate,
+                dynamic_gate_calendar=history_adapter_calendar_gate,
             )
             if use_history_adapter
             else None
@@ -205,7 +208,14 @@ class UrbanPGPersonalizedFT(UrbanPG):
         history_adapter_correction = None
         if self.history_adapter is not None:
             history_adapter_correction, history_adapter_diagnostics = (
-                self.history_adapter(x[..., 0])
+                self.history_adapter(
+                    model_input[..., 0],
+                    calendar=(
+                        model_input[:, -1, :, 1:3]
+                        if self.history_adapter_calendar_gate
+                        else None
+                    ),
+                )
             )
             prediction = prediction + history_adapter_correction
 

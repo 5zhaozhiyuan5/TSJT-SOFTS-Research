@@ -61,6 +61,7 @@ def parse_args():
     parser.add_argument("--use_history_adapter", action="store_true")
     parser.add_argument("--history_adapter_hidden_dim", type=int, default=32)
     parser.add_argument("--history_adapter_dynamic_gate", action="store_true")
+    parser.add_argument("--history_adapter_calendar_gate", action="store_true")
     parser.add_argument("--use_regression_lora", action="store_true")
     parser.add_argument("--regression_lora_rank", type=int, default=4)
     parser.add_argument("--regression_lora_alpha", type=float, default=4.0)
@@ -481,6 +482,7 @@ def build_model(args, device, logger):
         use_history_adapter=args.use_history_adapter,
         history_adapter_hidden_dim=args.history_adapter_hidden_dim,
         history_adapter_dynamic_gate=args.history_adapter_dynamic_gate,
+        history_adapter_calendar_gate=args.history_adapter_calendar_gate,
         use_regression_lora=args.use_regression_lora,
         regression_lora_rank=args.regression_lora_rank,
         regression_lora_alpha=args.regression_lora_alpha,
@@ -533,10 +535,11 @@ def build_model(args, device, logger):
     if model.history_adapter is not None:
         logger.info(
             "[HISTORY_ADAPTER_TRAINABLE] params=%d | hidden_dim=%d | "
-            "dynamic_gate=%s | max_correction=%g",
+            "dynamic_gate=%s | calendar_gate=%s | max_correction=%g",
             sum(param.numel() for param in model.history_adapter.parameters()),
             args.history_adapter_hidden_dim,
             args.history_adapter_dynamic_gate,
+            args.history_adapter_calendar_gate,
             model.history_adapter.max_correction,
         )
     if model.regression_lora is not None:
@@ -1311,6 +1314,7 @@ def main():
         "output_calibration_enabled": args.use_output_calibration,
         "history_adapter_enabled": args.use_history_adapter,
         "history_adapter_dynamic_gate_enabled": args.history_adapter_dynamic_gate,
+        "history_adapter_calendar_gate_enabled": args.history_adapter_calendar_gate,
         "regression_lora_enabled": args.use_regression_lora,
         "ema_personalization_enabled": args.ema_personalization,
         "ema_decay": args.ema_decay,
@@ -1405,12 +1409,14 @@ def main():
     )
     logger.info(
         "[HISTORY_ADAPTER_CONFIG] enabled=%s | features=last,recent_mean,slope,acceleration,std | "
-        "hidden_dim=%d | dynamic_gate=%s | gate_logit_bound=0.5 | "
+        "hidden_dim=%d | dynamic_gate=%s | calendar_gate=%s | "
+        "calendar_encoding=sin_cos_day_sin_cos_week | gate_logit_bound=0.5 | "
         "max_correction=0.25 | initial_node_gate=0.2 | "
         "l2=%g | horizon_smoothness=%g",
         args.use_history_adapter,
         args.history_adapter_hidden_dim,
         args.history_adapter_dynamic_gate,
+        args.history_adapter_calendar_gate,
         args.history_adapter_l2,
         args.history_adapter_horizon_smoothness,
     )

@@ -334,6 +334,7 @@ class HistoryConditionedResidualAdapter(nn.Module):
         dynamic_gate=False,
         dynamic_gate_hidden_dim=16,
         dynamic_gate_logit_bound=0.5,
+        dynamic_gate_calendar=False,
     ):
         super().__init__()
         if int(num_nodes) <= 0 or int(output_len) <= 0:
@@ -350,6 +351,9 @@ class HistoryConditionedResidualAdapter(nn.Module):
         self.output_len = int(output_len)
         self.max_correction = float(max_correction)
         self.dynamic_gate_logit_bound = float(dynamic_gate_logit_bound)
+        self.dynamic_gate_calendar = bool(dynamic_gate_calendar)
+        if self.dynamic_gate_calendar and not dynamic_gate:
+            raise ValueError("Calendar conditioning requires dynamic_gate=True.")
         self.correction_mlp = nn.Sequential(
             nn.Linear(5, int(hidden_dim)),
             nn.GELU(),
@@ -363,7 +367,10 @@ class HistoryConditionedResidualAdapter(nn.Module):
         )
         self.dynamic_gate_mlp = (
             nn.Sequential(
-                nn.Linear(5, int(dynamic_gate_hidden_dim)),
+                nn.Linear(
+                    9 if self.dynamic_gate_calendar else 5,
+                    int(dynamic_gate_hidden_dim),
+                ),
                 nn.GELU(),
                 nn.Linear(int(dynamic_gate_hidden_dim), self.output_len),
             )
@@ -405,13 +412,39 @@ class HistoryConditionedResidualAdapter(nn.Module):
         )
         return features
 
-    def forward(self, traffic):
+    def forward(self, traffic, calendar=None):
         features = self.history_features(traffic)
         raw_correction = self.correction_mlp(features)
         gate_delta = None
         if self.dynamic_gate_mlp is not None:
+            gate_features = features
+            if self.dynamic_gate_calendar:
+                if (
+                    calendar is None
+                    or calendar.ndim != 3
+                    or calendar.shape[1] != self.num_nodes
+                    or calendar.shape[2] != 2
+                ):
+                    raise ValueError(
+                        "calendar must have shape [B,{},2] when calendar gating is enabled."
+                        .format(self.num_nodes)
+                    )
+                day_angle = 2.0 * math.pi * calendar[..., 0]
+                week_angle = 2.0 * math.pi * calendar[..., 1] / 7.0
+                calendar_encoding = torch.stack(
+                    [
+                        torch.sin(day_angle),
+                        torch.cos(day_angle),
+                        torch.sin(week_angle),
+                        torch.cos(week_angle),
+                    ],
+                    dim=-1,
+                )
+                gate_features = torch.cat(
+                    [features, calendar_encoding], dim=-1
+                )
             gate_delta = self.dynamic_gate_logit_bound * torch.tanh(
-                self.dynamic_gate_mlp(features)
+                self.dynamic_gate_mlp(gate_features)
             ).transpose(1, 2).unsqueeze(-1)
             node_gate = torch.sigmoid(self.node_gate_logits + gate_delta)
         else:
