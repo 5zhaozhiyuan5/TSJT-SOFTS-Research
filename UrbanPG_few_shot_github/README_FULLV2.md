@@ -70,6 +70,11 @@ After Step 1 finishes, run:
 ~~~bash
 python train_fine_personalized.py \
   --data CAD5_few_shot \
+  --input_dim 3 \
+  --channels 256 \
+  --num_nodes 211 \
+  --input_len 12 \
+  --output_len 12 \
   --batch_size 16 \
   --seed 6666 \
   --pretrained_weights_path /path/to/source_pretrain/best_model.pth \

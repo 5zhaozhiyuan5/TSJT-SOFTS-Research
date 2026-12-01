@@ -39,6 +39,11 @@ fi
 echo "[TRAIN_START] fullv2_dynamic_consistency $(date -Is)" | tee -a "$ROOT/runner.log"
 "$PYTHON" -u train_fine_personalized.py \
   --data "$DATA" \
+  --input_dim 3 \
+  --channels 256 \
+  --num_nodes 211 \
+  --input_len 12 \
+  --output_len 12 \
   --batch_size 16 \
   --seed 6666 \
   --pretrained_weights_path "$SOURCE_CHECKPOINT" \

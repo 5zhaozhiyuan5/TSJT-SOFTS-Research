@@ -37,7 +37,7 @@
     "independent_rng_streams": true,
     "ema_personalization": false,
     "other_adapters": false,
-    "status": "running",
+    "status": "pending_retry",
     "started_at": "2026-12-01T20:39:06+08:00"
   },
   "server_downloads_or_installs": false,
@@ -54,7 +54,15 @@
   },
   "server_experiment_root": "/home/zhaozhiyuan/urbanpg_fullv2_dynamic_consistency_20261201",
   "local_log_root": "D:\\模型日志\\UrbanPG-FullV2-Dynamic-Consistency-20261201",
-  "run_status": "training_running",
-  "training_started_at": "2026-12-01T20:39:06+08:00",
+  "run_status": "startup_failed_before_training",
+  "startup_attempts": [
+    {
+      "started_at": "2026-12-01T20:39:06+08:00",
+      "completed_at": "2026-12-01T20:39:07+08:00",
+      "status": "failed_before_training",
+      "reason": "The run command omitted --num_nodes 211, so the trainer used its 170-node default and rejected the CA-D5 labels.",
+      "epochs_completed": 0
+    }
+  ],
   "results": []
 }
