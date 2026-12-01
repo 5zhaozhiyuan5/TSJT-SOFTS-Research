@@ -136,5 +136,11 @@ class UrbanPGPersonalizedFT(UrbanPG):
             "prompt_context": prompt_context,
             "node_emb_used": node_embedding_base,
             "freq_diagnostics": freq_diagnostics,
+            "rpr_diagnostics": {
+                "rpr_replace_probability": float(self.p),
+                "rpr_shared_strategy_probability": float(self.alpha),
+                "rpr_expected_shared_fraction": float(self.p * self.alpha),
+                "rpr_expected_random_fraction": float(self.p * (1.0 - self.alpha)),
+            },
         }
         return prediction, auxiliary
