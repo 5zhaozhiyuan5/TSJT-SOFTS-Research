@@ -245,6 +245,17 @@ def gpu_memory_mb(device):
     )
 
 
+def total_gradient_norm(parameters):
+    norms = [
+        param.grad.detach().float().norm(2)
+        for param in parameters
+        if param.grad is not None
+    ]
+    if not norms:
+        return 0.0
+    return float(torch.stack(norms).norm(2).item())
+
+
 def safe_json_dump(path, payload):
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(payload, handle, ensure_ascii=False, indent=2, default=str)
@@ -467,11 +478,16 @@ def train_one_epoch(
 
             consistency_loss = prediction.new_zeros(())
             consistency_diag = {}
+            augmentation_rel_delta = 0.0
             if not args.no_consistency:
                 view = make_weak_traffic_view(
                     x,
                     noise_std=args.noise_std,
                     scale_std=args.scale_std,
+                )
+                augmentation_rel_delta = scalar(
+                    (view[..., 0] - x[..., 0]).float().norm()
+                    / (x[..., 0].float().norm() + 1e-8)
                 )
                 context_view = model.get_prompt_context(
                     view,
@@ -505,11 +521,17 @@ def train_one_epoch(
                         epoch, batch_index
                     )
                 )
+            trainable_now = [p for p in model.parameters() if p.requires_grad]
             if args.grad_clip > 0:
-                torch.nn.utils.clip_grad_norm_(
-                    [p for p in model.parameters() if p.requires_grad],
-                    args.grad_clip,
+                grad_clip_pre_norm = scalar(
+                    torch.nn.utils.clip_grad_norm_(
+                        trainable_now,
+                        args.grad_clip,
+                    )
                 )
+            else:
+                grad_clip_pre_norm = total_gradient_norm(trainable_now)
+            grad_clip_post_norm = total_gradient_norm(trainable_now)
             optimizer.step()
 
             batch_size = int(x.shape[0])
@@ -528,9 +550,16 @@ def train_one_epoch(
                 "learning_rate": float(optimizer.param_groups[0]["lr"]),
                 "traffic_input_mean": scalar(x[..., 0].mean()),
                 "traffic_input_std": scalar(x[..., 0].std(unbiased=False)),
+                "augmentation_relative_delta": augmentation_rel_delta,
+                "grad_clip_pre_norm": grad_clip_pre_norm,
+                "grad_clip_post_norm": grad_clip_post_norm,
             }
             add_numeric(diagnostic_values, grad_diag)
             add_numeric(diagnostic_values, consistency_diag)
+
+            rpr_diag = auxiliary.get("rpr_diagnostics", {})
+            add_numeric(diagnostic_values, rpr_diag)
+            batch_record.update(rpr_diag)
 
             freq_diag = auxiliary.get("freq_diagnostics")
             if freq_diag is not None:
@@ -555,6 +584,8 @@ def train_one_epoch(
                     "[BATCH] epoch=%d batch=%d/%d | sup=%.6f cons=%.6f "
                     "total=%.6f | grad(node/time/freq)=%.3e/%.3e/%.3e "
                     "| cons_cos=%.4f neg_ratio=%.4f valid_anchor=%.4f "
+                    "| pattern_sim=%.4f excluded=%.4f "
+                    "| clip_pre/post=%.3e/%.3e aug_delta=%.3e "
                     "| freq_gate=%.4f freq_delta=%.3e | gpu=%.1f/%.1fMB",
                     epoch,
                     batch_index + 1,
@@ -568,6 +599,11 @@ def train_one_epoch(
                     scalar(consistency_diag.get("cons_positive_cosine", 0.0)),
                     scalar(consistency_diag.get("cons_negative_ratio", 0.0)),
                     scalar(consistency_diag.get("cons_valid_anchor_ratio", 0.0)),
+                    scalar(consistency_diag.get("cons_pattern_similarity_mean", 0.0)),
+                    scalar(consistency_diag.get("cons_excluded_pair_ratio", 0.0)),
+                    grad_clip_pre_norm,
+                    grad_clip_post_norm,
+                    augmentation_rel_delta,
                     scalar(freq_diag.get("freq_gate", 0.0)) if freq_diag else 0.0,
                     scalar(freq_diag.get("freq_delta_norm", 0.0)) if freq_diag else 0.0,
                     allocated,
