@@ -7,6 +7,7 @@ import os
 import sys
 
 import torch
+from torch.utils.data import DataLoader, TensorDataset
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
@@ -18,6 +19,7 @@ from personalized_ft import (
     make_weak_traffic_view,
     traffic_pattern_aware_consistency_loss,
 )
+from diagnose_fullv2 import collect_pattern_reservoir
 
 
 def main():
@@ -96,7 +98,7 @@ def main():
         auxiliary["dynamic_prompt_context"],
         dynamic_weak_context,
         x[..., 0],
-        max_nodes=nodes,
+        max_nodes=4,
         similarity_threshold=0.5,
         sampling_generator=sampling_generator,
     )
@@ -117,12 +119,34 @@ def main():
     rpr_second = model.apply_rpr(model.node_emb.detach().t(), training=True)
     assert torch.equal(rpr_first, rpr_second)
 
+    # Verify the offline diagnostic creates one temporal pattern vector per
+    # (window, node), estimates a finite P95 threshold, and is deterministic.
+    synthetic_x = torch.randn(5, history, 3, 3)
+    synthetic_y = torch.randn(5, horizon, 3, 1)
+    diagnostic_loader = DataLoader(
+        TensorDataset(synthetic_x, synthetic_y),
+        batch_size=2,
+        shuffle=False,
+    )
+    pattern_report_a = collect_pattern_reservoir(
+        diagnostic_loader, max_vectors=32, seed=77
+    )
+    pattern_report_b = collect_pattern_reservoir(
+        diagnostic_loader, max_vectors=32, seed=77
+    )
+    threshold = pattern_report_a["recommended_threshold_p95"]
+    assert -1.0 <= threshold <= 1.0
+    assert threshold == pattern_report_b["recommended_threshold_p95"]
+    assert pattern_report_a["sampled_pattern_count"] == 15
+
     print("[PASS] prediction_shape={}".format(tuple(prediction.shape)))
     print("[PASS] prompt_context_shape={}".format(tuple(auxiliary["prompt_context"].shape)))
     print("[PASS] dynamic_prompt_context_shape={}".format(
         tuple(auxiliary["dynamic_prompt_context"].shape)
     ))
     print("[PASS] independent_augmentation_generator=true")
+    print("[PASS] independent_rpr_generator=true")
+    print("[PASS] training_pattern_p95={:.6f}".format(threshold))
     print("[PASS] dynamic_representation_excludes_node_prompt=true")
     print("[PASS] consistency_loss={:.6f}".format(consistency.item()))
     print("[PASS] positive_cosine={:.6f}".format(
