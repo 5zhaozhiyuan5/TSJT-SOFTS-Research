@@ -631,9 +631,15 @@ def main():
         int(train_starts.max().item()),
     )
 
-    mode_bank, mode_bank_size = build_mode_bank(
-        train_dataset, train_starts, device, logger
-    )
+    if args.experiment in ("B", "C"):
+        mode_bank, mode_bank_size = build_mode_bank(
+            train_dataset, train_starts, device, logger
+        )
+    else:
+        mode_bank, mode_bank_size = None, 0
+        logger.info(
+            "[MODE_BANK] disabled for experiment A; retrieval is not part of this arm."
+        )
     model, groups, trainable_params = build_model(args, device, logger)
     model.set_mode_bank(mode_bank)
 
