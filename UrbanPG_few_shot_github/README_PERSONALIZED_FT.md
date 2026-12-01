@@ -76,7 +76,10 @@ Each run creates a separate directory with:
   and epoch.
 - test_horizon_metrics.csv: final test metrics for every horizon.
 - best_model.pth: best validation-MAE checkpoint.
-- summary.json: final run summary and test metrics.
+- diagnostic_summary.json: best-epoch module-health flags, including near-zero
+  frequency residual/gradient/update, inactive pattern InfoNCE, or insufficient
+  dissimilar-pattern negatives.
+- summary.json: final run summary, test metrics, and diagnostic summary.
 
 Important diagnostics include frequency gate, spectral entropy/energy,
 frequency residual norm and residual-to-calendar-prompt ratio; consistency
