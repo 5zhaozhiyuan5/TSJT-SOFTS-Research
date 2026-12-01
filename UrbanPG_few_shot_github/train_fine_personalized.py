@@ -78,6 +78,24 @@ def parse_args():
     parser.add_argument("--nce_weight", type=float, default=0.1)
     parser.add_argument("--noise_std", type=float, default=0.02)
     parser.add_argument("--scale_std", type=float, default=0.01)
+    parser.add_argument(
+        "--late_horizon_boost",
+        type=float,
+        default=0.0,
+        help=(
+            "Linearly increase supervised horizon weights from 1 to "
+            "1+boost, then normalize their mean to 1."
+        ),
+    )
+    parser.add_argument(
+        "--rmse_loss_weight",
+        type=float,
+        default=0.0,
+        help=(
+            "Mix this fraction of the masked RMSE objective into "
+            "personalized fine-tuning loss."
+        ),
+    )
 
     parser.add_argument(
         "--log_interval",
@@ -133,6 +151,68 @@ def scalar(value):
     if isinstance(value, (np.floating, np.integer)):
         return float(value)
     return float(value)
+
+
+def personalized_supervised_loss(prediction, target, args):
+    """Masked MAE/RMSE loss with optional late-horizon emphasis.
+
+    With both options at their defaults this returns the original UrbanPG
+    masked MAE exactly. The optional objective is intended to test the
+    observed growth in CA-D5 forecast error at later horizons.
+    """
+    base_mae = util.MAE_torch(prediction, target, 0.0)
+    base_rmse = util.RMSE_torch(prediction, target, 0.0)
+    if args.late_horizon_boost == 0.0 and args.rmse_loss_weight == 0.0:
+        return base_mae, {
+            "supervised_mae_unweighted": base_mae,
+            "supervised_rmse_unweighted": base_rmse,
+            "supervised_mae_weighted": base_mae,
+            "supervised_rmse_weighted": base_rmse,
+            "loss_horizon_weight_first": 1.0,
+            "loss_horizon_weight_last": 1.0,
+        }
+
+    error = prediction - target
+    clean_target = torch.where(
+        torch.abs(target) < 1e-4, torch.zeros_like(target), target
+    )
+    mask = ~torch.isclose(
+        clean_target,
+        torch.tensor(0.0, device=target.device, dtype=target.dtype),
+        atol=5e-5,
+        rtol=0.0,
+    )
+    mask = mask.to(dtype=error.dtype)
+    mask = mask / mask.mean().clamp_min(1e-12)
+    mask = torch.where(torch.isfinite(mask), mask, torch.zeros_like(mask))
+
+    horizon_count = int(error.shape[1])
+    horizon_weights = torch.linspace(
+        1.0,
+        1.0 + args.late_horizon_boost,
+        steps=horizon_count,
+        device=error.device,
+        dtype=error.dtype,
+    )
+    horizon_weights = horizon_weights / horizon_weights.mean().clamp_min(1e-12)
+    weight_shape = [1] * error.ndim
+    weight_shape[1] = horizon_count
+    horizon_weights = horizon_weights.view(weight_shape)
+
+    weighted_mae = (error.abs() * mask * horizon_weights).mean()
+    weighted_rmse = torch.sqrt(
+        (error.square() * mask * horizon_weights).mean().clamp_min(0.0)
+    )
+    rmse_weight = args.rmse_loss_weight
+    loss = (1.0 - rmse_weight) * weighted_mae + rmse_weight * weighted_rmse
+    return loss, {
+        "supervised_mae_unweighted": base_mae,
+        "supervised_rmse_unweighted": base_rmse,
+        "supervised_mae_weighted": weighted_mae,
+        "supervised_rmse_weighted": weighted_rmse,
+        "loss_horizon_weight_first": horizon_weights.reshape(-1)[0],
+        "loss_horizon_weight_last": horizon_weights.reshape(-1)[-1],
+    }
 
 
 def finite_tensor(tensor):
@@ -519,8 +599,8 @@ def train_one_epoch(
             real = y
             prediction_real = scaler.inverse_transform(prediction)
             real_values = scaler.inverse_transform(real)
-            supervised_loss = util.MAE_torch(
-                prediction_real, real_values, 0.0
+            supervised_loss, supervised_diag = personalized_supervised_loss(
+                prediction_real, real_values, args
             )
 
             consistency_loss = prediction.new_zeros(())
@@ -652,7 +732,11 @@ def train_one_epoch(
                 "grad_clip_pre_norm": grad_clip_pre_norm,
                 "grad_clip_post_norm": grad_clip_post_norm,
             }
+            batch_record.update(
+                {key: scalar(value) for key, value in supervised_diag.items()}
+            )
             add_numeric(diagnostic_values, grad_diag)
+            add_numeric(diagnostic_values, supervised_diag)
             add_numeric(diagnostic_values, consistency_diag)
 
             rpr_diag = auxiliary.get("rpr_diagnostics", {})
@@ -1022,6 +1106,10 @@ def main():
         or args.history_adapter_horizon_smoothness < 0
     ):
         raise ValueError("History-adapter regularization weights must be non-negative.")
+    if args.late_horizon_boost < 0:
+        raise ValueError("late_horizon_boost must be non-negative.")
+    if not 0.0 <= args.rmse_loss_weight <= 1.0:
+        raise ValueError("rmse_loss_weight must be between 0 and 1.")
 
     timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     run_name = (
@@ -1069,6 +1157,8 @@ def main():
         "revin_adapter_enabled": args.use_revin_adapter,
         "output_calibration_enabled": args.use_output_calibration,
         "history_adapter_enabled": args.use_history_adapter,
+        "late_horizon_boost": args.late_horizon_boost,
+        "rmse_loss_weight": args.rmse_loss_weight,
     })
     safe_json_dump(os.path.join(run_dir, "config.json"), config)
     logger.info("[START] run_dir=%s", run_dir)
@@ -1212,6 +1302,7 @@ def main():
         logger.info(
             "[EPOCH] %03d | train=%.6f "
             "(sup=%.6f cons=%.6f calreg=%.6f histreg=%.6f) | "
+            "train_mae=%.6f train_rmse=%.6f | "
             "valid_mae=%.6f valid_rmse=%.6f | "
             "grad(node/time/freq)=%.3e/%.3e/%.3e | "
             "param_delta(node/time/freq)=%.3e/%.3e/%.3e | "
@@ -1225,6 +1316,14 @@ def main():
             train_result["train_consistency_loss"],
             train_result["train_calibration_regularization"],
             train_result["train_history_adapter_regularization"],
+            train_result.get(
+                "supervised_mae_unweighted",
+                train_result["train_supervised_loss"],
+            ),
+            train_result.get(
+                "supervised_rmse_unweighted",
+                train_result["train_supervised_loss"],
+            ),
             valid_result["valid_mae"],
             valid_result["valid_rmse"],
             train_result.get("target_node_embedding_grad_norm", 0.0),

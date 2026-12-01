@@ -56,6 +56,13 @@ replace the UrbanPG general backbone or rewrite STCA.
    direction in [DynaTTA (ICML 2025)](https://openreview.net/pdf?id=a399SmgWGl),
    while this supervised fine-tuning version uses no online test feedback.
 
+7. **Optional late-horizon/RMSE objective** (`train_fine_personalized.py`):
+   the default remains the original masked MAE objective. For controlled
+   ablations, `--late_horizon_boost` linearly increases the loss weight toward
+   later forecast steps, and `--rmse_loss_weight` mixes masked RMSE into the
+   supervised objective. Checkpoints are still selected by validation MAE;
+   validation and test metrics remain unweighted and are reported separately.
+
 ## Run
 
 From UrbanPG_few_shot_github:
@@ -130,6 +137,10 @@ shrinkage and horizon-smoothness penalties.
 When the history adapter is enabled, logs include the learned node-gate mean,
 per-batch correction magnitude, gradient/update norms, and regularization
 terms.
+
+When a non-default late-horizon/RMSE objective is enabled, batch and epoch
+logs record unweighted MAE/RMSE, weighted MAE/RMSE objective components, and
+first/last horizon loss weights.
 
 ## Smoke test
 
