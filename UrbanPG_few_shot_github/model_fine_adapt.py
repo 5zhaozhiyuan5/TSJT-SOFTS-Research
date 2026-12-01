@@ -12,6 +12,7 @@ from model_fine import UrbanPG
 from personalized_ft import (
     FrequencyAwareTemporalPrompt,
     HistoryConditionedResidualAdapter,
+    LowRankRegressionAdapter,
     NodeHorizonOutputCalibration,
     PersonalizedRevIN,
 )
@@ -35,6 +36,9 @@ class UrbanPGPersonalizedFT(UrbanPG):
         use_output_calibration=False,
         use_history_adapter=False,
         history_adapter_hidden_dim=32,
+        use_regression_lora=False,
+        regression_lora_rank=4,
+        regression_lora_alpha=4.0,
     ):
         super().__init__(
             device=device,
@@ -78,6 +82,17 @@ class UrbanPGPersonalizedFT(UrbanPG):
                 alpha_init=freq_alpha_init,
             )
             if self.use_freq_prompt
+            else None
+        )
+        # Preserve identical same-seed initialization for all shared modules.
+        self.regression_lora = (
+            LowRankRegressionAdapter(
+                hidden_dim=self.node_emb.shape[0],
+                output_len=output_len,
+                rank=regression_lora_rank,
+                alpha=regression_lora_alpha,
+            )
+            if use_regression_lora
             else None
         )
 
@@ -168,6 +183,13 @@ class UrbanPGPersonalizedFT(UrbanPG):
             node_embedding_base,
         )
         prediction = self.regression_layer(hidden)
+        regression_lora_diagnostics = None
+        regression_lora_correction = None
+        if self.regression_lora is not None:
+            regression_lora_correction, regression_lora_diagnostics = (
+                self.regression_lora(hidden)
+            )
+            prediction = prediction + regression_lora_correction
         if self.revin_adapter is not None:
             prediction = self.revin_adapter.denormalize(
                 prediction, revin_stats
@@ -199,6 +221,8 @@ class UrbanPGPersonalizedFT(UrbanPG):
             "output_calibration_diagnostics": calibration_diagnostics,
             "history_adapter_diagnostics": history_adapter_diagnostics,
             "history_adapter_correction": history_adapter_correction,
+            "regression_lora_diagnostics": regression_lora_diagnostics,
+            "regression_lora_correction": regression_lora_correction,
             "rpr_diagnostics": {
                 "rpr_replace_probability": float(self.p),
                 "rpr_shared_strategy_probability": float(self.alpha),

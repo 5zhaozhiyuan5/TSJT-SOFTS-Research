@@ -60,6 +60,13 @@ def parse_args():
     parser.add_argument("--use_output_calibration", action="store_true")
     parser.add_argument("--use_history_adapter", action="store_true")
     parser.add_argument("--history_adapter_hidden_dim", type=int, default=32)
+    parser.add_argument("--use_regression_lora", action="store_true")
+    parser.add_argument("--regression_lora_rank", type=int, default=4)
+    parser.add_argument("--regression_lora_alpha", type=float, default=4.0)
+    parser.add_argument("--regression_lora_l2", type=float, default=0.1)
+    parser.add_argument(
+        "--regression_lora_horizon_smoothness", type=float, default=0.1
+    )
     parser.add_argument("--history_adapter_l2", type=float, default=0.1)
     parser.add_argument(
         "--history_adapter_horizon_smoothness", type=float, default=0.1
@@ -228,6 +235,7 @@ def parameter_groups(model):
         "revin_adapter": [],
         "output_calibration": [],
         "history_adapter": [],
+        "regression_lora": [],
         "other_trainable": [],
     }
     for name, param in model.named_parameters():
@@ -247,6 +255,8 @@ def parameter_groups(model):
             groups["output_calibration"].append((name, param))
         elif name.startswith("history_adapter"):
             groups["history_adapter"].append((name, param))
+        elif name.startswith("regression_lora"):
+            groups["regression_lora"].append((name, param))
         else:
             groups["other_trainable"].append((name, param))
     return groups
@@ -435,6 +445,9 @@ def build_model(args, device, logger):
         use_output_calibration=args.use_output_calibration,
         use_history_adapter=args.use_history_adapter,
         history_adapter_hidden_dim=args.history_adapter_hidden_dim,
+        use_regression_lora=args.use_regression_lora,
+        regression_lora_rank=args.regression_lora_rank,
+        regression_lora_alpha=args.regression_lora_alpha,
     ).to(device)
 
     # Keep the pretrained general backbone frozen. Target prompts and enabled
@@ -451,7 +464,7 @@ def build_model(args, device, logger):
     logger.info(
         "[MODEL] total_params=%d | trainable_params=%d | "
         "freq_prompt=%s | consistency=%s | revin=%s | "
-        "output_calibration=%s | history_adapter=%s",
+        "output_calibration=%s | history_adapter=%s | regression_lora=%s",
         sum(param.numel() for param in model.parameters()),
         sum(param.numel() for param in trainable),
         not args.no_freq_prompt,
@@ -459,6 +472,7 @@ def build_model(args, device, logger):
         args.use_revin_adapter,
         args.use_output_calibration,
         args.use_history_adapter,
+        args.use_regression_lora,
     )
     for group_name, params in groups.items():
         logger.info(
@@ -486,6 +500,15 @@ def build_model(args, device, logger):
             sum(param.numel() for param in model.history_adapter.parameters()),
             args.history_adapter_hidden_dim,
             model.history_adapter.max_correction,
+        )
+    if model.regression_lora is not None:
+        logger.info(
+            "[REGRESSION_LORA_TRAINABLE] params=%d | hidden_dim=%d | rank=%d | alpha=%g | scale=%g",
+            sum(param.numel() for param in model.regression_lora.parameters()),
+            model.regression_lora.hidden_dim,
+            model.regression_lora.rank,
+            model.regression_lora.alpha,
+            model.regression_lora.scale,
         )
     if args.print_model:
         logger.info("[MODEL_STRUCTURE]\n%s", model)
@@ -581,6 +604,7 @@ def train_one_epoch(
     total_consistency = 0.0
     total_calibration_regularization = 0.0
     total_history_adapter_regularization = 0.0
+    total_regression_lora_regularization = 0.0
     total_loss = 0.0
     start_time = time.time()
 
@@ -662,11 +686,28 @@ def train_one_epoch(
                     * history_adapter_smoothness_term
                 )
 
+            regression_lora_l2_term = prediction.new_zeros(())
+            regression_lora_smoothness_term = prediction.new_zeros(())
+            regression_lora_penalty = prediction.new_zeros(())
+            if model.regression_lora is not None:
+                (
+                    regression_lora_l2_term,
+                    regression_lora_smoothness_term,
+                ) = model.regression_lora.regularization_terms(
+                    auxiliary["regression_lora_correction"]
+                )
+                regression_lora_penalty = (
+                    args.regression_lora_l2 * regression_lora_l2_term
+                    + args.regression_lora_horizon_smoothness
+                    * regression_lora_smoothness_term
+                )
+
             total_batch_loss = (
                 supervised_loss
                 + args.lambda_cons * consistency_loss
                 + calibration_penalty
                 + history_adapter_penalty
+                + regression_lora_penalty
             )
             if not finite_tensor(total_batch_loss):
                 raise FloatingPointError(
@@ -706,6 +747,9 @@ def train_one_epoch(
             total_history_adapter_regularization += (
                 scalar(history_adapter_penalty) * batch_size
             )
+            total_regression_lora_regularization += (
+                scalar(regression_lora_penalty) * batch_size
+            )
             total_loss += scalar(total_batch_loss) * batch_size
 
             batch_record = {
@@ -724,6 +768,11 @@ def train_one_epoch(
                     history_adapter_smoothness_term
                 ),
                 "history_adapter_penalty": scalar(history_adapter_penalty),
+                "regression_lora_l2": scalar(regression_lora_l2_term),
+                "regression_lora_horizon_smoothness": scalar(
+                    regression_lora_smoothness_term
+                ),
+                "regression_lora_penalty": scalar(regression_lora_penalty),
                 "total_loss": scalar(total_batch_loss),
                 "learning_rate": float(optimizer.param_groups[0]["lr"]),
                 "traffic_input_mean": scalar(x[..., 0].mean()),
@@ -774,6 +823,17 @@ def train_one_epoch(
                         for key, value in history_adapter_diag.items()
                     }
                 )
+            regression_lora_diag = auxiliary.get(
+                "regression_lora_diagnostics"
+            )
+            if regression_lora_diag is not None:
+                add_numeric(diagnostic_values, regression_lora_diag)
+                batch_record.update(
+                    {
+                        key: scalar(value)
+                        for key, value in regression_lora_diag.items()
+                    }
+                )
             batch_record.update(
                 {key: scalar(value) for key, value in consistency_diag.items()}
             )
@@ -789,7 +849,7 @@ def train_one_epoch(
                 allocated, peak = gpu_memory_mb(device)
                 logger.info(
                     "[BATCH] epoch=%d batch=%d/%d | sup=%.6f cons=%.6f "
-                    "calreg=%.6f histreg=%.6f "
+                    "calreg=%.6f histreg=%.6f lorareg=%.6f "
                     "total=%.6f | grad(node/time/freq)=%.3e/%.3e/%.3e "
                     "| cons_cos=%.4f neg_ratio=%.4f valid_anchor=%.4f "
                     "| pattern_sim=%.4f excluded=%.4f "
@@ -798,6 +858,7 @@ def train_one_epoch(
                     "| revin_scale=%.4f revin_bias=%.3e "
                     "| cal_grad=%.3e cal_delta=%.3e cal_bias=%.3e "
                     "| hist_grad=%.3e hist_delta=%.3e hist_gate=%.3f "
+                    "| lora_grad=%.3e lora_corr=%.3e "
                     "| gpu=%.1f/%.1fMB",
                     epoch,
                     batch_index + 1,
@@ -806,6 +867,7 @@ def train_one_epoch(
                     scalar(consistency_loss),
                     scalar(calibration_penalty),
                     scalar(history_adapter_penalty),
+                    scalar(regression_lora_penalty),
                     scalar(total_batch_loss),
                     grad_diag.get("target_node_embedding_grad_norm", 0.0),
                     grad_diag.get("target_time_embedding_grad_norm", 0.0),
@@ -828,6 +890,8 @@ def train_one_epoch(
                     grad_diag.get("history_adapter_grad_norm", 0.0),
                     scalar(history_adapter_diag.get("history_adapter_delta_abs_mean", 0.0)) if history_adapter_diag else 0.0,
                     scalar(history_adapter_diag.get("history_adapter_gate_mean", 0.0)) if history_adapter_diag else 0.0,
+                    grad_diag.get("regression_lora_grad_norm", 0.0),
+                    scalar(regression_lora_diag.get("regression_lora_delta_abs_mean", 0.0)) if regression_lora_diag else 0.0,
                     allocated,
                     peak,
                 )
@@ -846,6 +910,9 @@ def train_one_epoch(
         ),
         "train_history_adapter_regularization": (
             total_history_adapter_regularization / max(total_samples, 1)
+        ),
+        "train_regression_lora_regularization": (
+            total_regression_lora_regularization / max(total_samples, 1)
         ),
         "train_samples_seen": total_samples,
         "train_seconds": elapsed,
@@ -1074,6 +1141,34 @@ def build_diagnostic_summary(epoch_records, parameter_records, best_epoch, args)
                 "History-conditioned adapter parameters barely changed at the best epoch."
             )
 
+    if args.use_regression_lora:
+        lora_grad = float(
+            best_record.get("regression_lora_grad_norm", 0.0)
+        )
+        lora_delta = float(
+            parameter_record.get("regression_lora_delta_norm", 0.0)
+        )
+        diagnostics["regression_lora"] = {
+            "rank": int(args.regression_lora_rank),
+            "alpha": float(args.regression_lora_alpha),
+            "correction_abs_mean": float(
+                best_record.get("regression_lora_delta_abs_mean", 0.0)
+            ),
+            "correction_max_abs": float(
+                best_record.get("regression_lora_delta_max_abs", 0.0)
+            ),
+            "gradient_norm": lora_grad,
+            "parameter_delta_norm": lora_delta,
+        }
+        if lora_grad < 1e-10:
+            diagnostics["warnings"].append(
+                "Regression LoRA receives almost no gradient at the best epoch."
+            )
+        if lora_delta < 1e-10:
+            diagnostics["warnings"].append(
+                "Regression LoRA parameters barely changed at the best epoch."
+            )
+
     for group_name in ("target_node_embedding", "target_time_embedding"):
         grad_norm = float(
             best_record.get(group_name + "_grad_norm", 0.0)
@@ -1106,6 +1201,13 @@ def main():
         or args.history_adapter_horizon_smoothness < 0
     ):
         raise ValueError("History-adapter regularization weights must be non-negative.")
+    if (
+        args.regression_lora_l2 < 0
+        or args.regression_lora_horizon_smoothness < 0
+    ):
+        raise ValueError("Regression-LoRA regularization weights must be non-negative.")
+    if args.regression_lora_rank <= 0 or args.regression_lora_alpha <= 0:
+        raise ValueError("Regression-LoRA rank and alpha must be positive.")
     if args.late_horizon_boost < 0:
         raise ValueError("late_horizon_boost must be non-negative.")
     if not 0.0 <= args.rmse_loss_weight <= 1.0:
@@ -1157,6 +1259,7 @@ def main():
         "revin_adapter_enabled": args.use_revin_adapter,
         "output_calibration_enabled": args.use_output_calibration,
         "history_adapter_enabled": args.use_history_adapter,
+        "regression_lora_enabled": args.use_regression_lora,
         "late_horizon_boost": args.late_horizon_boost,
         "rmse_loss_weight": args.rmse_loss_weight,
     })
@@ -1250,6 +1353,15 @@ def main():
         args.history_adapter_l2,
         args.history_adapter_horizon_smoothness,
     )
+    logger.info(
+        "[REGRESSION_LORA_CONFIG] enabled=%s | rank=%d | alpha=%g | "
+        "l2=%g | horizon_smoothness=%g | base_head_frozen=true",
+        args.use_regression_lora,
+        args.regression_lora_rank,
+        args.regression_lora_alpha,
+        args.regression_lora_l2,
+        args.regression_lora_horizon_smoothness,
+    )
 
     batch_jsonl_path = os.path.join(run_dir, "batch_metrics.jsonl")
     epoch_records = []
@@ -1301,7 +1413,7 @@ def main():
 
         logger.info(
             "[EPOCH] %03d | train=%.6f "
-            "(sup=%.6f cons=%.6f calreg=%.6f histreg=%.6f) | "
+            "(sup=%.6f cons=%.6f calreg=%.6f histreg=%.6f lorareg=%.6f) | "
             "train_mae=%.6f train_rmse=%.6f | "
             "valid_mae=%.6f valid_rmse=%.6f | "
             "grad(node/time/freq)=%.3e/%.3e/%.3e | "
@@ -1309,13 +1421,15 @@ def main():
             "freq_ratio=%.4f | revin_grad=%.3e revin_delta=%.3e "
             "revin_scale=%.4f | cal_grad=%.3e cal_delta=%.3e "
             "cal_scale=%.4f | hist_grad=%.3e hist_delta=%.3e "
-            "hist_correction=%.3e hist_gate=%.3f | seconds=%.2f",
+            "hist_correction=%.3e hist_gate=%.3f | "
+            "lora_grad=%.3e lora_delta=%.3e lora_correction=%.3e | seconds=%.2f",
             epoch,
             train_result["train_loss"],
             train_result["train_supervised_loss"],
             train_result["train_consistency_loss"],
             train_result["train_calibration_regularization"],
             train_result["train_history_adapter_regularization"],
+            train_result["train_regression_lora_regularization"],
             train_result.get(
                 "supervised_mae_unweighted",
                 train_result["train_supervised_loss"],
@@ -1343,6 +1457,9 @@ def main():
             parameter_changes.get("history_adapter_delta_norm", 0.0),
             train_result.get("history_adapter_delta_abs_mean", 0.0),
             train_result.get("history_adapter_gate_mean", 0.0),
+            train_result.get("regression_lora_grad_norm", 0.0),
+            parameter_changes.get("regression_lora_delta_norm", 0.0),
+            train_result.get("regression_lora_delta_abs_mean", 0.0),
             train_result["train_seconds"],
         )
 

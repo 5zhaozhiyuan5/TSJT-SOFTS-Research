@@ -63,6 +63,16 @@ replace the UrbanPG general backbone or rewrite STCA.
    supervised objective. Checkpoints are still selected by validation MAE;
    validation and test metrics remain unweighted and are reported separately.
 
+8. **Optional low-rank regression adapter** (`personalized_ft.py`,
+   `LowRankRegressionAdapter`): adds a zero-initialized rank-r residual from
+   the frozen STCA hidden representation to the frozen prediction head output.
+   The pretrained head and backbone stay frozen; only the adapter learns a
+   feature-conditioned correction. Enable it with `--use_regression_lora`,
+   and set its capacity with `--regression_lora_rank` and
+   `--regression_lora_alpha`. L2 shrinkage and adjacent-horizon smoothness are
+   controlled by `--regression_lora_l2` and
+   `--regression_lora_horizon_smoothness`.
+
 ## Run
 
 From UrbanPG_few_shot_github:
@@ -111,7 +121,7 @@ Each run creates a separate directory with:
   and non-finite-gradient counters by parameter group.
 - parameter_updates.csv: per-epoch parameter delta norms and relative changes
   for target node embeddings, target time embeddings, the RPR shared embedding,
-  and frequency prompt.
+  frequency prompt, and enabled adapters.
 - valid_horizon_metrics.csv: validation MAE/RMSE/MAPE/WMAPE for every horizon
   and epoch.
 - test_horizon_metrics.csv: final test metrics for every horizon.
@@ -137,6 +147,10 @@ shrinkage and horizon-smoothness penalties.
 When the history adapter is enabled, logs include the learned node-gate mean,
 per-batch correction magnitude, gradient/update norms, and regularization
 terms.
+
+When the regression LoRA adapter is enabled, logs include its trainable
+parameter count, rank/scale, correction magnitude, gradient/update norms, and
+L2/smoothness penalties.
 
 When a non-default late-horizon/RMSE objective is enabled, batch and epoch
 logs record unweighted MAE/RMSE, weighted MAE/RMSE objective components, and

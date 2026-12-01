@@ -261,6 +261,59 @@ class NodeHorizonOutputCalibration(nn.Module):
         return l2, smoothness
 
 
+class LowRankRegressionAdapter(nn.Module):
+    """Zero-initialized low-rank residual on the frozen regression projection.
+
+    Unlike a node/horizon affine calibration, this residual depends on the
+    frozen STCA hidden representation and can specialize how target features
+    map to each forecast horizon while leaving the pretrained head untouched.
+    """
+
+    def __init__(self, hidden_dim, output_len, rank=4, alpha=4.0):
+        super().__init__()
+        if int(hidden_dim) <= 0 or int(output_len) <= 0 or int(rank) <= 0:
+            raise ValueError("hidden_dim, output_len, and rank must be positive.")
+        if float(alpha) <= 0:
+            raise ValueError("alpha must be positive.")
+        self.hidden_dim = int(hidden_dim)
+        self.output_len = int(output_len)
+        self.rank = int(rank)
+        self.alpha = float(alpha)
+        self.scale = self.alpha / self.rank
+        self.down = nn.Conv2d(
+            self.hidden_dim, self.rank, kernel_size=1, bias=False
+        )
+        self.up = nn.Conv2d(
+            self.rank, self.output_len, kernel_size=1, bias=False
+        )
+        nn.init.kaiming_uniform_(self.down.weight, a=math.sqrt(5))
+        nn.init.zeros_(self.up.weight)
+
+    def forward(self, hidden):
+        if hidden.ndim != 4 or hidden.shape[1] != self.hidden_dim:
+            raise ValueError(
+                "hidden must have shape [B,{},N,1], got {}".format(
+                    self.hidden_dim, tuple(hidden.shape)
+                )
+            )
+        correction = self.up(self.down(hidden)) * self.scale
+        diagnostics = {
+            "regression_lora_delta_abs_mean": correction.detach().abs().mean(),
+            "regression_lora_delta_max_abs": correction.detach().abs().max(),
+        }
+        return correction, diagnostics
+
+    def regularization_terms(self, correction):
+        l2 = correction.square().mean()
+        if self.output_len > 1:
+            smoothness = (
+                correction[:, 1:] - correction[:, :-1]
+            ).square().mean()
+        else:
+            smoothness = l2.new_zeros(())
+        return l2, smoothness
+
+
 class HistoryConditionedResidualAdapter(nn.Module):
     """Predict a bounded, history-dependent residual for each node/horizon.
 
