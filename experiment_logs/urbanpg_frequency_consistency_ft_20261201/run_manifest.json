@@ -1,0 +1,22 @@
+{
+  "branch": "experiment/urbanpg-frequency-consistency-ft-20261201",
+  "branch_commit": "265e76203699c1f9a32049a246461cd4e0fd82f0",
+  "dataset": "CAD5_few_shot",
+  "seed": 6666,
+  "variants": [
+    "control",
+    "frequency_only",
+    "consistency_only",
+    "full"
+  ],
+  "batch_size": 16,
+  "epochs": 500,
+  "early_stopping_patience": 100,
+  "source_checkpoint": "/home/zhaozhiyuan/urbanpg_fewshot_20261129/checkpoints/source_pretrain_seed6666_attempt3/best_model.pth",
+  "source_checkpoint_sha256": "630a1c3a25648e3cde7c2e457c058cc9f92f266fc18c1b5b326aa2677a8e6fbe3",
+  "server_environment": "/home/zhaozhiyuan/urbanpg_env",
+  "server_data": "/home/zhaozhiyuan/urbanpg_fewshot_20261129/code/data/CAD5_few_shot",
+  "server_downloads": "none",
+  "source_pretraining": "reused; not rerun",
+  "existing_server_processes": "left running and unmodified"
+}
