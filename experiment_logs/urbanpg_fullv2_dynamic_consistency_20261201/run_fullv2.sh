@@ -14,17 +14,27 @@ mkdir -p "$DIAG_DIR" "$OUT"
 cd "$CODE_DIR"
 
 echo "[DIAGNOSTICS_START] $(date -Is)" | tee -a "$ROOT/runner.log"
-"$PYTHON" -u diagnose_fullv2.py \
-  --data "$DATA" \
-  --input_len 12 \
-  --output_len 12 \
-  --batch_size 16 \
-  --device cuda:0 \
-  --seed 6666 \
-  --pretrained_weights_path "$SOURCE_CHECKPOINT" \
-  --target_checkpoint "$TARGET_CHECKPOINT" \
-  --output_dir "$DIAG_DIR" 2>&1 | tee "$DIAG_DIR/diagnose_console.log"
+if [[ -s "$DIAG_DIR/fullv2_diagnostic.json" ]]; then
+  echo "[DIAGNOSTICS_REUSED] existing train-only report: $DIAG_DIR/fullv2_diagnostic.json" \
+    | tee -a "$ROOT/runner.log"
+else
+  "$PYTHON" -u diagnose_fullv2.py \
+    --data "$DATA" \
+    --input_len 12 \
+    --output_len 12 \
+    --batch_size 16 \
+    --device cuda:0 \
+    --seed 6666 \
+    --pretrained_weights_path "$SOURCE_CHECKPOINT" \
+    --target_checkpoint "$TARGET_CHECKPOINT" \
+    --output_dir "$DIAG_DIR" 2>&1 | tee "$DIAG_DIR/diagnose_console.log"
+fi
 echo "[DIAGNOSTICS_COMPLETE] $(date -Is)" | tee -a "$ROOT/runner.log"
+
+if [[ -s "$OUT/summary.json" ]]; then
+  echo "[TRAIN_ALREADY_COMPLETE] refusing to rerun $OUT" | tee -a "$ROOT/runner.log"
+  exit 0
+fi
 
 echo "[TRAIN_START] fullv2_dynamic_consistency $(date -Is)" | tee -a "$ROOT/runner.log"
 "$PYTHON" -u train_fine_personalized.py \
