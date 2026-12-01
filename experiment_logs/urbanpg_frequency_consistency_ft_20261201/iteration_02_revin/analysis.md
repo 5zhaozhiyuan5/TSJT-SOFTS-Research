@@ -26,8 +26,8 @@ This iteration is a clear regression. The normalization adapter was active: its 
 
 Do not normalize the backbone input. Add a lightweight node-by-horizon output calibration adapter after UrbanPG's regression head:
 
-`y'[h,n] = exp(a[h,n]) * y[h,n] + b[h,n]`
+`y'[h,n] = exp(0.25 * tanh(a[h,n])) * y[h,n] + 0.25 * tanh(b[h,n])`
 
-Initialize `a=b=0` so the adapter begins as the identity. Train it only on the existing few-shot target training split, use validation early stopping, and add small shrinkage plus horizon smoothness regularization to limit overfitting. Compare calibration alone and frequency prompt plus calibration, using the same pretrained checkpoint and seed 6666. Report MAE, RMSE, and MAPE against the paper and prior frequency-only result.
+Initialize `a=b=0` so the adapter begins as the identity; bound scale and bias corrections to avoid large unsupported changes. Train it only on the existing few-shot target training split, use validation early stopping, and add shrinkage plus horizon smoothness regularization to limit overfitting. Compare calibration alone and frequency prompt plus calibration, using the same pretrained checkpoint and seed 6666. Report MAE, RMSE, and MAPE against the paper and prior frequency-only result.
 
 This follows the parameter-efficient output-calibration direction used with frozen forecasting backbones in DynaTTA, while using supervised few-shot support data instead of DynaTTA's online test-time feedback setting: [DynaTTA, ICML 2025 / PMLR](https://openreview.net/pdf?id=a399SmgWGl).
