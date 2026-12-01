@@ -2,7 +2,9 @@ name: UrbanPG ReAugment syntax check
 
 on:
   push:
-    branches: [urbanpg-reaugment-promptgain]
+    branches:
+      - urbanpg-reaugment-promptgain
+      - experiment/urbanpg-fullv2-dynamic-consistency-20261201
   workflow_dispatch:
 
 jobs:
@@ -29,6 +31,12 @@ jobs:
               'third_party/ReAugment/model/iTransformer.py',
               'third_party/ReAugment/LICENSE',
               'tests/test_reaugment_adapter.py',
+              'model_fine_adapt.py',
+              'personalized_ft.py',
+              'train_fine_personalized.py',
+              'diagnose_fullv2.py',
+              'tests/smoke_test_personalized_ft.py',
+              'README_FULLV2.md',
           ]
           for name in expected:
               path = root / name
