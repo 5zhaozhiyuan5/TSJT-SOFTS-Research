@@ -1,0 +1,31 @@
+{
+  "experiment": "urbanpg_calendar_prototype_init_20261201",
+  "branch": "experiment/urbanpg-calendar-prototype-init-20261201",
+  "dataset": "CA-D5_few_shot",
+  "target_nodes": 211,
+  "seed": 6666,
+  "batch_size": 16,
+  "pretraining": false,
+  "pretrained_checkpoint": "/home/zhaozhiyuan/urbanpg_fewshot_20261129/checkpoints/source_pretrain_seed6666_attempt3/best_model.pth",
+  "method": "initialize target day/week embeddings with the arithmetic mean of five learned source temporal embedding tables; leave target tables trainable",
+  "other_components": {
+    "frequency_prompt": true,
+    "pattern_consistency": true,
+    "revin_adapter": false,
+    "output_calibration": false,
+    "history_adapter": false,
+    "regression_lora": false,
+    "ema": false
+  },
+  "control": "reuse existing frequency_consistency_control from iteration_06; do not rerun",
+  "paper_ca_d5": {
+    "mae": 12.7,
+    "rmse": 21.07,
+    "mape_percent": 16.41
+  },
+  "joint_two_percent_thresholds": {
+    "mae_max": 12.446,
+    "rmse_max": 20.6486
+  },
+  "test_evaluation": "once after validation-MAE checkpoint selection"
+}

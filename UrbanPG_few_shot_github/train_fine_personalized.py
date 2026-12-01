@@ -69,6 +69,14 @@ def parse_args():
     )
     parser.add_argument("--ema_personalization", action="store_true")
     parser.add_argument("--ema_decay", type=float, default=0.99)
+    parser.add_argument(
+        "--init_target_calendar_from_source",
+        action="store_true",
+        help=(
+            "Initialize the target day/week embeddings from the mean of the "
+            "five source-pretrained temporal embedding tables."
+        ),
+    )
     parser.add_argument("--history_adapter_l2", type=float, default=0.1)
     parser.add_argument(
         "--history_adapter_horizon_smoothness", type=float, default=0.1
@@ -483,6 +491,41 @@ def build_model(args, device, logger):
         regression_lora_rank=args.regression_lora_rank,
         regression_lora_alpha=args.regression_lora_alpha,
     ).to(device)
+
+    if args.init_target_calendar_from_source:
+        source_day_tables = [
+            getattr(pre_model, "t_emb%d" % index).time_day1.detach()
+            for index in range(1, 6)
+        ]
+        source_week_tables = [
+            getattr(pre_model, "t_emb%d" % index).time_week1.detach()
+            for index in range(1, 6)
+        ]
+        source_day_prototype = torch.stack(source_day_tables, dim=0).mean(dim=0)
+        source_week_prototype = torch.stack(source_week_tables, dim=0).mean(dim=0)
+        if source_day_prototype.shape != model.t_emb.time_day1.shape:
+            raise ValueError(
+                "Source day-table shape %s does not match target table %s"
+                % (tuple(source_day_prototype.shape), tuple(model.t_emb.time_day1.shape))
+            )
+        if source_week_prototype.shape != model.t_emb.time_week1.shape:
+            raise ValueError(
+                "Source week-table shape %s does not match target table %s"
+                % (tuple(source_week_prototype.shape), tuple(model.t_emb.time_week1.shape))
+            )
+        with torch.no_grad():
+            model.t_emb.time_day1.copy_(source_day_prototype)
+            model.t_emb.time_week1.copy_(source_week_prototype)
+        logger.info(
+            "[SOURCE_TEMPORAL_INIT] enabled=true | source_tables=5 | "
+            "day_mean=%.6f day_std=%.6f week_mean=%.6f week_std=%.6f",
+            float(model.t_emb.time_day1.detach().mean().item()),
+            float(model.t_emb.time_day1.detach().std().item()),
+            float(model.t_emb.time_week1.detach().mean().item()),
+            float(model.t_emb.time_week1.detach().std().item()),
+        )
+    else:
+        logger.info("[SOURCE_TEMPORAL_INIT] enabled=false")
 
     # Keep the pretrained general backbone frozen. Target prompts and enabled
     # personalization adapters remain trainable.
