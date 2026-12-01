@@ -704,6 +704,77 @@ def evaluate(model, loader, scaler, device, args, split_name, logger):
     return result, horizon_records
 
 
+def build_diagnostic_summary(epoch_records, parameter_records, best_epoch, args):
+    best_record = next(
+        (row for row in epoch_records if int(row["epoch"]) == int(best_epoch)),
+        {},
+    )
+    parameter_record = next(
+        (row for row in parameter_records if int(row["epoch"]) == int(best_epoch)),
+        {},
+    )
+    diagnostics = {
+        "inspected_epoch": int(best_epoch),
+        "best_epoch_metrics": best_record,
+        "best_epoch_parameter_updates": parameter_record,
+        "warnings": [],
+        "interpretation_note": (
+            "Threshold-based warnings are diagnostic prompts for inspection, "
+            "not automatic proof that a module is ineffective."
+        ),
+    }
+
+    if not args.no_freq_prompt:
+        ratio = float(best_record.get("freq_prompt_ratio", 0.0))
+        grad_norm = float(best_record.get("frequency_prompt_grad_norm", 0.0))
+        delta_norm = float(
+            parameter_record.get("frequency_prompt_delta_norm", 0.0)
+        )
+        if ratio < 1e-4:
+            diagnostics["warnings"].append(
+                "Frequency residual is extremely small relative to the calendar prompt."
+            )
+        if grad_norm < 1e-10:
+            diagnostics["warnings"].append(
+                "Frequency prompt receives almost no gradient at the best epoch."
+            )
+        if delta_norm < 1e-10:
+            diagnostics["warnings"].append(
+                "Frequency prompt parameters barely changed at the best epoch."
+            )
+
+    if not args.no_consistency:
+        valid_anchor = float(
+            best_record.get("cons_valid_anchor_ratio", 0.0)
+        )
+        nce_value = float(best_record.get("cons_nce", 0.0))
+        if valid_anchor < 0.05:
+            diagnostics["warnings"].append(
+                "Very few anchors have pattern-dissimilar negatives; inspect batch size and similarity threshold."
+            )
+        if nce_value < 1e-10:
+            diagnostics["warnings"].append(
+                "Pattern-filtered InfoNCE is inactive at the best epoch; inspect negative-pair availability."
+            )
+
+    for group_name in ("target_node_embedding", "target_time_embedding"):
+        grad_norm = float(
+            best_record.get(group_name + "_grad_norm", 0.0)
+        )
+        delta_norm = float(
+            parameter_record.get(group_name + "_delta_norm", 0.0)
+        )
+        if grad_norm < 1e-10:
+            diagnostics["warnings"].append(
+                group_name + " receives almost no gradient at the best epoch."
+            )
+        if delta_norm < 1e-10:
+            diagnostics["warnings"].append(
+                group_name + " parameters barely changed at the best epoch."
+            )
+    return diagnostics
+
+
 def main():
     args = parse_args()
     original_data_name = maybe_prepare_data_name(args)
@@ -964,12 +1035,25 @@ def main():
     pd.DataFrame(test_horizons).to_csv(
         os.path.join(run_dir, "test_horizon_metrics.csv"), index=False
     )
+    diagnostic_summary = build_diagnostic_summary(
+        epoch_records, parameter_records, best_epoch, args
+    )
+    safe_json_dump(
+        os.path.join(run_dir, "diagnostic_summary.json"),
+        diagnostic_summary,
+    )
+    for warning in diagnostic_summary["warnings"]:
+        logger.warning("[DIAGNOSTIC_FLAG] %s", warning)
+    if not diagnostic_summary["warnings"]:
+        logger.info("[DIAGNOSTIC_FLAG] No threshold-based warning at best epoch.")
+
     summary = {
         "best_epoch": best_epoch,
         "best_valid_mae": best_valid_mae,
         "epochs_completed": len(epoch_records),
         "total_training_seconds": total_training_seconds,
         "test": test_result,
+        "diagnostics": diagnostic_summary,
         "config": config,
         "checkpoint": os.path.join(run_dir, "best_model.pth"),
     }
