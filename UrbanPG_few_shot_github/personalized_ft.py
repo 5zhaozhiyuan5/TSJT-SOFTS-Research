@@ -414,11 +414,13 @@ class HistoryConditionedResidualAdapter(nn.Module):
         return l2, smoothness
 
 
-def make_weak_traffic_view(x, noise_std=0.02, scale_std=0.01):
+def make_weak_traffic_view(
+    x, noise_std=0.02, scale_std=0.01, generator=None
+):
     """Create a weak view by perturbing traffic only; time features stay intact.
 
-    x is [B, T, N, C], with traffic in channel 0 and calendar features in
-    channels 1 and 2.
+    An optional dedicated generator keeps augmentation randomness independent
+    from RPR sampling, DataLoader shuffling, and model initialization.
     """
     if x.ndim != 4 or x.shape[-1] < 1:
         raise ValueError("x must have shape [B, T, N, C].")
@@ -428,11 +430,19 @@ def make_weak_traffic_view(x, noise_std=0.02, scale_std=0.01):
     view = x.clone()
     traffic = x[..., 0]
     local_std = traffic.std(dim=1, keepdim=True, unbiased=False).clamp_min(0.05)
-    noise = torch.randn_like(traffic) * local_std * noise_std
-    scale = 1.0 + torch.randn(
-        traffic.shape[0], 1, traffic.shape[2],
-        device=traffic.device, dtype=traffic.dtype
-    ) * scale_std
+    noise = torch.randn(
+        traffic.shape,
+        device=traffic.device,
+        dtype=traffic.dtype,
+        generator=generator,
+    ) * local_std * noise_std
+    scale_noise = torch.randn(
+        (traffic.shape[0], 1, traffic.shape[2]),
+        device=traffic.device,
+        dtype=traffic.dtype,
+        generator=generator,
+    )
+    scale = 1.0 + scale_noise * scale_std
     view[..., 0] = traffic * scale + noise
     return view
 
@@ -445,6 +455,7 @@ def traffic_pattern_aware_consistency_loss(
     similarity_threshold=0.85,
     temperature=0.2,
     nce_weight=0.1,
+    sampling_generator=None,
 ):
     """Consistency + pattern-filtered cross-view InfoNCE.
 
@@ -465,11 +476,17 @@ def traffic_pattern_aware_consistency_loss(
         raise ValueError("context and traffic batch/node dimensions do not match.")
     if temperature <= 0:
         raise ValueError("temperature must be positive.")
+    if not -1.0 <= float(similarity_threshold) <= 1.0:
+        raise ValueError("similarity_threshold must be within [-1, 1].")
 
     batch_size, d_model, num_nodes, _ = context.shape
     sampled_nodes = min(max(int(max_nodes), 1), num_nodes)
     if sampled_nodes < num_nodes:
-        node_indices = torch.randperm(num_nodes, device=context.device)[:sampled_nodes]
+        node_indices = torch.randperm(
+            num_nodes,
+            device=context.device,
+            generator=sampling_generator,
+        )[:sampled_nodes]
     else:
         node_indices = torch.arange(num_nodes, device=context.device)
 
@@ -561,6 +578,9 @@ def traffic_pattern_aware_consistency_loss(
         "cons_excluded_pair_ratio": excluded_pair_ratio.detach(),
         "cons_mean_negative_count": mean_negative_count.detach(),
         "cons_valid_pair_count": valid_pair_count.detach(),
+        "cons_threshold_used": context.new_tensor(
+            float(similarity_threshold)
+        ).detach(),
         "cons_instances": context.new_tensor(float(count)).detach(),
     }
     return total_loss, diagnostics
