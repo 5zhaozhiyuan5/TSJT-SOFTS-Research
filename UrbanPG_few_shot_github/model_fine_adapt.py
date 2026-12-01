@@ -1,0 +1,136 @@
+"""UrbanPG target-city fine-tuning adapter.
+
+This subclass leaves the pretrained convolution, STCA encoder and prediction
+head untouched. It only adds an optional frequency-conditioned residual to
+the target temporal prompt and exposes a prompt-conditioned feature for the
+auxiliary consistency objective.
+"""
+import torch
+
+from model_fine import UrbanPG
+from personalized_ft import FrequencyAwareTemporalPrompt
+
+
+class UrbanPGPersonalizedFT(UrbanPG):
+    def __init__(
+        self,
+        device,
+        input_dim=3,
+        d_model=256,
+        num_nodes=170,
+        input_len=12,
+        output_len=12,
+        dropout=0.1,
+        model_p=None,
+        use_freq_prompt=False,
+        freq_hidden_dim=64,
+        freq_alpha_init=0.05,
+    ):
+        super().__init__(
+            device=device,
+            input_dim=input_dim,
+            d_model=d_model,
+            num_nodes=num_nodes,
+            input_len=input_len,
+            output_len=output_len,
+            dropout=dropout,
+            model_p=model_p,
+        )
+        self.use_freq_prompt = bool(use_freq_prompt)
+        self.freq_prompt = (
+            FrequencyAwareTemporalPrompt(
+                input_len=input_len,
+                d_model=self.node_emb.shape[0],
+                hidden_dim=freq_hidden_dim,
+                alpha_init=freq_alpha_init,
+            )
+            if self.use_freq_prompt
+            else None
+        )
+
+    def _temporal_prompt(self, x):
+        """Build the original calendar prompt and optional frequency residual."""
+        time_features = x[..., 1:3]
+        day_index = (time_features[:, -1, :, 0] * self.t_emb.time).long()
+        week_index = time_features[:, -1, :, 1].long()
+
+        day_index = day_index.clamp_(0, self.t_emb.time_day1.shape[0] - 1)
+        week_index = week_index.clamp_(0, self.t_emb.time_week1.shape[0] - 1)
+
+        day_embedding = self.t_emb.time_day1[day_index]
+        week_embedding = self.t_emb.time_week1[week_index]
+        temporal_prompt = (day_embedding + week_embedding).transpose(1, 2).unsqueeze(-1)
+
+        diagnostics = None
+        if self.freq_prompt is not None:
+            delta, diagnostics = self.freq_prompt(x[..., 0])
+            temporal_prompt = temporal_prompt + delta
+        return temporal_prompt, diagnostics
+
+    def _get_node_prompt(self, x, training=False, node_emb_override=None):
+        if node_emb_override is None:
+            node_embedding_base = self.apply_rpr(
+                self.node_emb.permute(1, 0), training
+            ).permute(1, 0)
+        else:
+            if node_emb_override.shape != self.node_emb.permute(1, 0).shape:
+                raise ValueError(
+                    "node_emb_override must have shape [D, N], got {}".format(
+                        tuple(node_emb_override.shape)
+                    )
+                )
+            node_embedding_base = node_emb_override
+
+        node_prompt = node_embedding_base.unsqueeze(0).unsqueeze(-1).expand(
+            x.shape[0], -1, -1, 1
+        )
+        return node_embedding_base, node_prompt
+
+    def get_prompt_context(self, x, node_emb_override=None):
+        """Return the prompt-conditioned representation entering STCA.
+
+        This computes only the frozen input projection and the existing STCA
+        normalization/modulation input; it does not execute STCA a second time.
+        """
+        node_embedding_base, node_prompt = self._get_node_prompt(
+            x, training=False, node_emb_override=node_emb_override
+        )
+        temporal_prompt, _ = self._temporal_prompt(x)
+        projected_traffic = self.conv(x[..., 0:1])
+        normalized_traffic = self.st_module.norm1(projected_traffic)
+        prompt_context = normalized_traffic * (1.0 + temporal_prompt) + node_prompt
+        return prompt_context
+
+    def forward(
+        self,
+        x,
+        training=False,
+        return_aux=False,
+        node_emb_override=None,
+    ):
+        # x: [B, T, N, 3], traffic channel first, calendar features next.
+        node_embedding_base, node_prompt = self._get_node_prompt(
+            x, training=training, node_emb_override=node_emb_override
+        )
+        temporal_prompt, freq_diagnostics = self._temporal_prompt(x)
+
+        projected_traffic = self.conv(x[..., 0:1])
+        hidden = self.st_module(
+            projected_traffic,
+            temporal_prompt,
+            node_prompt,
+            node_embedding_base,
+        )
+        prediction = self.regression_layer(hidden)
+
+        if not return_aux:
+            return prediction
+
+        normalized_traffic = self.st_module.norm1(projected_traffic)
+        prompt_context = normalized_traffic * (1.0 + temporal_prompt) + node_prompt
+        auxiliary = {
+            "prompt_context": prompt_context,
+            "node_emb_used": node_embedding_base,
+            "freq_diagnostics": freq_diagnostics,
+        }
+        return prediction, auxiliary
