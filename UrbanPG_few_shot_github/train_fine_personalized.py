@@ -1273,7 +1273,9 @@ def build_diagnostic_summary(epoch_records, parameter_records, best_epoch, args)
     return diagnostics
 
 
-def load_training_similarity_threshold(path, expected_dataset=None):
+def load_training_similarity_threshold(
+    path, expected_dataset=None, expected_input_len=None, expected_output_len=None
+):
     if not path:
         raise ValueError(
             "dynamic_prompt consistency requires --similarity_threshold_file "
@@ -1291,13 +1293,28 @@ def load_training_similarity_threshold(path, expected_dataset=None):
     threshold = float(threshold)
     if not -1.0 <= threshold <= 1.0:
         raise ValueError("Diagnostic P95 threshold must be within [-1, 1].")
-    dataset_name = report.get("config", {}).get("dataset_name")
+    report_config = report.get("config", {})
+    if report_config.get("split_used") != "train_only":
+        raise ValueError(
+            "Similarity threshold must come from a diagnostic that uses train_only data."
+        )
+    dataset_name = report_config.get("dataset_name")
     if expected_dataset and dataset_name and dataset_name != expected_dataset:
         raise ValueError(
             "Threshold dataset mismatch: report={}, run={}".format(
                 dataset_name, expected_dataset
             )
         )
+    if (
+        expected_input_len is not None
+        and int(report_config.get("input_len", -1)) != int(expected_input_len)
+    ):
+        raise ValueError("Threshold diagnostic input_len does not match this run.")
+    if (
+        expected_output_len is not None
+        and int(report_config.get("output_len", -1)) != int(expected_output_len)
+    ):
+        raise ValueError("Threshold diagnostic output_len does not match this run.")
     return threshold, report
 
 
@@ -1349,6 +1366,8 @@ def main():
             load_training_similarity_threshold(
                 args.similarity_threshold_file,
                 expected_dataset=original_data_name,
+                expected_input_len=args.input_len,
+                expected_output_len=args.output_len,
             )
         )
         logger.info(
