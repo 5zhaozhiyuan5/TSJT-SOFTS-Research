@@ -26,6 +26,7 @@ class UrbanPGRAMPFT(UrbanPG):
         ramp_rank=4,
         ramp_topk=4,
         ramp_temperature=0.2,
+        ramp_bank_exclusion_steps=12,
         ramp_alpha_init=0.05,
     ):
         super().__init__(
@@ -47,6 +48,7 @@ class UrbanPGRAMPFT(UrbanPG):
             mode=self.experiment,
             topk=ramp_topk,
             retrieval_temperature=ramp_temperature,
+            bank_exclusion_steps=ramp_bank_exclusion_steps,
             alpha_init=ramp_alpha_init,
         )
 
