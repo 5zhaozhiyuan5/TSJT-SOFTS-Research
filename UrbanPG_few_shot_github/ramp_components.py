@@ -268,14 +268,17 @@ class RAMPTemporalPrompt(nn.Module):
         self.prompt_basis = nn.Parameter(torch.empty(self.rank, self.d_model))
         nn.init.orthogonal_(self.prompt_basis)
 
-        gate_input_dim = 3 if self.use_retrieval else 2
-        self.gate_mlp = nn.Sequential(
-            nn.Linear(gate_input_dim, 16),
-            nn.GELU(),
-            nn.Linear(16, 1),
-        )
-        nn.init.normal_(self.gate_mlp[-1].weight, mean=0.0, std=1e-2)
-        nn.init.constant_(self.gate_mlp[-1].bias, -1.5)
+        # Only the complete RAMP arm adds a learned reliability gate. Arms A
+        # and B isolate multi-scale or retrieval contributions without it.
+        self.use_reliability_gate = self.mode == "ramp_full"
+        if self.use_reliability_gate:
+            self.gate_mlp = nn.Sequential(
+                nn.Linear(3, 16),
+                nn.GELU(),
+                nn.Linear(16, 1),
+            )
+            nn.init.normal_(self.gate_mlp[-1].weight, mean=0.0, std=1e-2)
+            nn.init.constant_(self.gate_mlp[-1].bias, -1.5)
 
         ratio = max(min(alpha_init / 0.1, 0.999), 1e-4)
         self.alpha_raw = nn.Parameter(
@@ -492,8 +495,11 @@ class RAMPTemporalPrompt(nn.Module):
             )
             gate_statistics.append(confidence)
 
-        gate_input = torch.cat(gate_statistics, dim=-1)
-        gate = torch.sigmoid(self.gate_mlp(gate_input))
+        if self.use_reliability_gate:
+            gate_input = torch.cat(gate_statistics, dim=-1)
+            gate = torch.sigmoid(self.gate_mlp(gate_input))
+        else:
+            gate = torch.ones_like(descriptors["full_entropy"])
         coefficients = self.coeff_mlp(coeff_features)
         low_rank_residual = torch.matmul(coefficients, self.prompt_basis)
         alpha = 0.1 * torch.tanh(self.alpha_raw)
