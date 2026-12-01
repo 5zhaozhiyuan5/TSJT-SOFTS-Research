@@ -26,7 +26,6 @@ from ramp_components import build_train_mode_bank
 from ranger21 import Ranger
 from train_fine_personalized import (
     add_numeric,
-    evaluate,
     finite_tensor,
     gradient_diagnostics,
     gpu_memory_mb,
@@ -109,7 +108,7 @@ def resolve_data_args(args):
     return original_name
 
 
-def load_train_starts(data_dir, input_len, output_len, expected_count):
+def load_split_starts(data_dir, input_len, output_len, split, expected_count):
     index_path = os.path.join(
         data_dir, "index_in_{}_out_{}.pkl".format(input_len, output_len)
     )
@@ -117,11 +116,11 @@ def load_train_starts(data_dir, input_len, output_len, expected_count):
         raise FileNotFoundError("Few-shot index file not found: {}".format(index_path))
     with open(index_path, "rb") as handle:
         index = pickle.load(handle)
-    starts = [int(row[0]) for row in index["train"]]
+    starts = [int(row[0]) for row in index[split]]
     if len(starts) != expected_count:
         raise RuntimeError(
-            "Train index/data mismatch: {} start indices vs {} dataset windows.".format(
-                len(starts), expected_count
+            "{} index/data mismatch: {} start indices vs {} dataset windows.".format(
+                split, len(starts), expected_count
             )
         )
     return torch.as_tensor(starts, dtype=torch.long)
@@ -138,6 +137,18 @@ def make_indexed_loader(dataset, batch_size, num_workers, seed, pin_memory):
         pin_memory=pin_memory,
         drop_last=False,
         generator=generator,
+        persistent_workers=(num_workers > 0),
+    )
+
+
+def make_indexed_eval_loader(dataset, batch_size, num_workers, pin_memory):
+    return DataLoader(
+        IndexedDataset(dataset),
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=num_workers,
+        pin_memory=pin_memory,
+        drop_last=False,
         persistent_workers=(num_workers > 0),
     )
 
@@ -428,6 +439,86 @@ def train_one_epoch(
     return result
 
 
+@torch.no_grad()
+def evaluate_ramp(model, loader, split_starts, scaler, device, split_name, logger):
+    """Evaluate while excluding train-bank histories overlapping each query."""
+    model.eval()
+    predictions = []
+    labels = []
+    batch_losses = []
+    start_time = time.time()
+
+    for x, y, sample_indices in loader:
+        x = x.to(device, non_blocking=True)
+        y = y.to(device, non_blocking=True)
+        sample_indices = sample_indices.to(device=device, dtype=torch.long)
+        query_starts = split_starts[sample_indices]
+        output = model(
+            x,
+            training=False,
+            query_starts=query_starts,
+        )
+        prediction_real = scaler.inverse_transform(output)
+        target_real = scaler.inverse_transform(y)
+        batch_losses.append(
+            scalar(util.MAE_torch(prediction_real, target_real, 0.0))
+        )
+        predictions.append(prediction_real.detach().cpu())
+        labels.append(target_real.detach().cpu())
+
+    if not predictions:
+        raise RuntimeError("{} loader is empty.".format(split_name))
+    prediction = torch.cat(predictions, dim=0)
+    real = torch.cat(labels, dim=0)
+    overall = util.metric(prediction, real)
+    result = {
+        split_name + "_mae": float(overall[0]),
+        split_name + "_mape": float(overall[1]),
+        split_name + "_rmse": float(overall[2]),
+        split_name + "_wmape": float(overall[3]),
+        split_name + "_loss": float(np.mean(batch_losses)),
+        split_name + "_seconds": time.time() - start_time,
+        split_name + "_samples": int(prediction.shape[0]),
+    }
+    horizon_records = []
+    for horizon_index in range(prediction.shape[1]):
+        metrics = util.metric(
+            prediction[:, horizon_index],
+            real[:, horizon_index],
+        )
+        horizon_records.append({
+            "split": split_name,
+            "horizon": horizon_index + 1,
+            "mae": float(metrics[0]),
+            "mape": float(metrics[1]),
+            "rmse": float(metrics[2]),
+            "wmape": float(metrics[3]),
+        })
+    logger.info(
+        "[%s] MAE=%.6f | RMSE=%.6f | MAPE=%.6f | WMAPE=%.6f | "
+        "samples=%d | seconds=%.2f",
+        split_name.upper(),
+        result[split_name + "_mae"],
+        result[split_name + "_rmse"],
+        result[split_name + "_mape"],
+        result[split_name + "_wmape"],
+        result[split_name + "_samples"],
+        result[split_name + "_seconds"],
+    )
+    for record in horizon_records:
+        logger.info(
+            "[%s_HORIZON] h=%02d | MAE=%.6f | RMSE=%.6f | "
+            "MAPE=%.6f | WMAPE=%.6f",
+            split_name.upper(),
+            record["horizon"],
+            record["mae"],
+            record["rmse"],
+            record["mape"],
+            record["wmape"],
+        )
+    return result, horizon_records
+
+
 def build_diagnostic_summary(epoch_records, parameter_records, best_epoch, args, mode_bank_size):
     best_record = next(
         (row for row in epoch_records if int(row["epoch"]) == int(best_epoch)),
@@ -591,7 +682,7 @@ def main():
             torch.cuda.get_device_capability(device),
         )
 
-    train_loader_raw, valid_loader, test_loader, scaler = util.load_data_with_dataloader(
+    train_loader_raw, valid_loader_raw, test_loader_raw, scaler = util.load_data_with_dataloader(
         args.data,
         args.batch_size,
         args.input_len,
@@ -600,11 +691,16 @@ def main():
         args.batch_size,
     )
     train_dataset = train_loader_raw.dataset
-    train_starts = load_train_starts(
-        args.data,
-        args.input_len,
-        args.output_len,
-        len(train_dataset),
+    valid_dataset = valid_loader_raw.dataset
+    test_dataset = test_loader_raw.dataset
+    train_starts = load_split_starts(
+        args.data, args.input_len, args.output_len, "train", len(train_dataset)
+    ).to(device)
+    valid_starts = load_split_starts(
+        args.data, args.input_len, args.output_len, "valid", len(valid_dataset)
+    ).to(device)
+    test_starts = load_split_starts(
+        args.data, args.input_len, args.output_len, "test", len(test_dataset)
     ).to(device)
     train_loader = make_indexed_loader(
         train_dataset,
@@ -613,12 +709,18 @@ def main():
         args.seed,
         device.type == "cuda",
     )
+    valid_loader = make_indexed_eval_loader(
+        valid_dataset, args.batch_size, args.num_workers, device.type == "cuda"
+    )
+    test_loader = make_indexed_eval_loader(
+        test_dataset, args.batch_size, args.num_workers, device.type == "cuda"
+    )
     logger.info(
         "[DATA_SPLIT] train=%d | valid=%d | test=%d | nodes=%d | "
         "history=%d | horizon=%d | batch=%d",
         len(train_dataset),
-        len(valid_loader.dataset),
-        len(test_loader.dataset),
+        len(valid_dataset),
+        len(test_dataset),
         args.num_nodes,
         args.input_len,
         args.output_len,
@@ -626,9 +728,12 @@ def main():
     )
     logger.info(
         "[DATA_CHECK] train_start_min=%d | train_start_max=%d | "
-        "train_history_only_bank=true | labels_used_in_bank=false",
+        "valid_start_min=%d | test_start_min=%d | train_history_only_bank=true | "
+        "labels_used_in_bank=false | overlapping_history_candidates_excluded=true",
         int(train_starts.min().item()),
         int(train_starts.max().item()),
+        int(valid_starts.min().item()),
+        int(test_starts.min().item()),
     )
 
     if args.experiment in ("B", "C"):
@@ -706,8 +811,8 @@ def main():
             logger,
             batch_jsonl_path,
         )
-        valid_result, valid_horizons = evaluate(
-            model, valid_loader, scaler, device, args, "valid", logger
+        valid_result, valid_horizons = evaluate_ramp(
+            model, valid_loader, valid_starts, scaler, device, "valid", logger
         )
 
         epoch_record = {
@@ -819,8 +924,8 @@ def main():
     )
 
     # Test is evaluated once, after validation-based checkpoint selection.
-    test_result, test_horizons = evaluate(
-        model, test_loader, scaler, device, args, "test", logger
+    test_result, test_horizons = evaluate_ramp(
+        model, test_loader, test_starts, scaler, device, "test", logger
     )
     pd.DataFrame(test_horizons).to_csv(
         os.path.join(run_dir, "test_horizon_metrics.csv"), index=False
