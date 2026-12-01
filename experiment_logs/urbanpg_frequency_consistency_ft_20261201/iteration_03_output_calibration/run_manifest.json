@@ -1,7 +1,7 @@
 {
   "experiment": "UrbanPG iteration 03 node-horizon output calibration",
   "branch": "experiment/urbanpg-frequency-consistency-ft-20261201",
-  "code_commit": "55911ef",
+  "code_commit": "55911ef2f6edfc61da71a47d1d34bdd6ee9a2265",
   "dataset": "CAD5_few_shot",
   "city": "CA-D5",
   "seed": 6666,
