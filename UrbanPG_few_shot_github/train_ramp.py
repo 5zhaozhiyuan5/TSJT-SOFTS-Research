@@ -537,7 +537,11 @@ def build_diagnostic_summary(epoch_records, parameter_records, best_epoch, args,
         "best_epoch_parameter_updates": parameter_record,
         "warnings": [],
         "data_leakage_checks": {
-            "mode_bank_source": "target_train_history_only",
+            "mode_bank_source": (
+                "target_train_history_only"
+                if args.experiment in ("B", "C")
+                else "not_used_in_experiment_A"
+            ),
             "future_labels_in_bank": False,
             "validation_test_samples_in_bank": False,
             "all_split_query_overlap_exclusion_steps": int(args.bank_exclusion_steps),
@@ -661,7 +665,11 @@ def main():
         "consistency_loss_enabled": False,
         "backbone_frozen": True,
         "stca_unchanged": True,
-        "mode_bank_source": "target_train_history_only",
+        "mode_bank_source": (
+            "target_train_history_only"
+            if args.experiment in ("B", "C")
+            else "not_used_in_experiment_A"
+        ),
     })
     safe_json_dump(os.path.join(run_dir, "config.json"), config)
     logger.info("[START] run_dir=%s", run_dir)
