@@ -1,0 +1,95 @@
+# UrbanPG Personalized Fine-tuning: Frequency Prompt + Pattern Consistency
+
+This experiment is an additive target-city fine-tuning branch. It does not
+replace the UrbanPG general backbone or rewrite STCA.
+
+## What is added
+
+1. **Frequency-aware temporal prompt** (personalized_ft.py,
+   FrequencyAwareTemporalPrompt): extracts target-history spectral features
+   (real/imaginary spectrum, normalized spectral entropy and energy), then
+   generates a bounded residual added to the existing target temporal prompt.
+   The initial residual scale is small. It is not a replacement for the
+   calendar prompt.
+
+2. **Traffic-pattern-aware cross-view consistency**
+   (personalized_ft.py, traffic_pattern_aware_consistency_loss): makes a weak
+   traffic-only view, keeps calendar features unchanged, and aligns the
+   prompt-conditioned representations before the existing STCA. InfoNCE
+   negatives are filtered using cosine similarity between first-difference
+   traffic shapes; highly similar patterns are not forced apart.
+
+3. **Diagnostic-rich runner** (train_fine_personalized.py): preserves the
+   original train_fine.py, freezes the pretrained convolution/STCA/head,
+   trains only target node/time embeddings and enabled new parameters,
+   selects the checkpoint using validation MAE, and evaluates test once
+   after training.
+
+## Run
+
+From UrbanPG_few_shot_github:
+
+~~~bash
+python train_fine_personalized.py \
+  --data CAD5_few_shot \
+  --pretrained_weights_path ./logs/<source_pretrain_run>/best_model.pth \
+  --device cuda:0 \
+  --seed 6666 \
+  --save_dir ./logs/urbanpg_personalized_cad5_seed6666
+~~~
+
+For CAD3, use --data CAD3_few_shot. The script resolves the official few-shot
+folder and node count (CAD5: 211, CAD3: 480).
+
+## Required ablations
+
+Use the same seed, data split, source checkpoint, optimizer, and training
+budget for every run.
+
+| Run | Frequency prompt | Pattern consistency | Command switch |
+|---|---:|---:|---|
+| Fine-tuning control | off | off | --no_freq_prompt --no_consistency |
+| Frequency only | on | off | --no_consistency |
+| Consistency only | off | on | --no_freq_prompt |
+| Full method | on | on | no disabling flags |
+
+The no-module run is the clean control under the same new runner. The untouched
+official train_fine.py can additionally be reported as the repository's
+original baseline, but do not compare checkpoints selected on test against
+validation-selected checkpoints as if the selection protocols were identical.
+
+## Diagnostic outputs
+
+Each run creates a separate directory with:
+
+- config.json: all arguments and resolved run settings.
+- run.log: timestamped data/model/epoch/batch/final diagnostics.
+- batch_metrics.jsonl: one structured record per training batch.
+- epoch_metrics.csv: train and validation metrics plus averaged diagnostics.
+- gradient_diagnostics.csv: per-epoch gradient norms, missing/zero gradients,
+  and non-finite-gradient counters by parameter group.
+- parameter_updates.csv: per-epoch parameter delta norms and relative changes
+  for target node embeddings, target time embeddings, and frequency prompt.
+- valid_horizon_metrics.csv: validation MAE/RMSE/MAPE/WMAPE for every horizon
+  and epoch.
+- test_horizon_metrics.csv: final test metrics for every horizon.
+- best_model.pth: best validation-MAE checkpoint.
+- summary.json: final run summary and test metrics.
+
+Important diagnostics include frequency gate, spectral entropy/energy,
+frequency residual norm and residual-to-calendar-prompt ratio; consistency
+positive cosine, InfoNCE, negative-pattern ratio and valid-anchor ratio; and
+module-wise gradient/parameter changes. A small loss alone is not evidence
+that a new module is useful: inspect whether it receives gradients, updates
+its parameters, and changes the prompt representation.
+
+## Smoke test
+
+From UrbanPG_few_shot_github:
+
+~~~bash
+python tests/smoke_test_personalized_ft.py
+~~~
+
+This checks tensor shapes, finite consistency loss, and gradient flow through
+the frequency prompt, target node embedding, and target time embedding.
