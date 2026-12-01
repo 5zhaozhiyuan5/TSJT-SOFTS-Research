@@ -31,8 +31,12 @@ else
 fi
 echo "[DIAGNOSTICS_COMPLETE] $(date -Is)" | tee -a "$ROOT/runner.log"
 
-if [[ -s "$OUT/summary.json" ]]; then
-  echo "[TRAIN_ALREADY_COMPLETE] refusing to rerun $OUT" | tee -a "$ROOT/runner.log"
+existing_summary="$(find "$ROOT/outputs/CAD5_few_shot/seed6666" \
+  -maxdepth 2 -type f \
+  -path '*/fullv2_dynamic_consistency*/summary.json' -print -quit)"
+if [[ -n "$existing_summary" ]]; then
+  echo "[TRAIN_ALREADY_COMPLETE] refusing to rerun $existing_summary" \
+    | tee -a "$ROOT/runner.log"
   exit 0
 fi
 

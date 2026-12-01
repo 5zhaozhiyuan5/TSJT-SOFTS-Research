@@ -37,8 +37,17 @@
     "independent_rng_streams": true,
     "ema_personalization": false,
     "other_adapters": false,
-    "status": "running",
-    "started_at": "2026-12-01T20:39:06+08:00"
+    "status": "complete",
+    "started_at": "2026-12-01T20:44:29+08:00",
+    "completed_at": "2026-12-01T20:48:58+08:00",
+    "best_epoch": 119,
+    "epochs_completed": 219,
+    "best_validation_mae": 11.819286,
+    "test_mae": 12.757027,
+    "test_rmse": 21.500570,
+    "test_mape_percent": 15.4203,
+    "test_wmape_percent": 10.8092,
+    "output_dir": "/home/zhaozhiyuan/urbanpg_fullv2_dynamic_consistency_20261201/outputs/CAD5_few_shot/seed6666/fullv2_dynamic_consistency_20261201-204430"
   },
   "server_downloads_or_installs": false,
   "pretraining_reused": true,
@@ -54,7 +63,7 @@
   },
   "server_experiment_root": "/home/zhaozhiyuan/urbanpg_fullv2_dynamic_consistency_20261201",
   "local_log_root": "D:\\模型日志\\UrbanPG-FullV2-Dynamic-Consistency-20261201",
-  "run_status": "training_running",
+  "run_status": "complete",
   "startup_attempts": [
     {
       "started_at": "2026-12-01T20:39:06+08:00",
@@ -65,5 +74,23 @@
     }
   ],
   "training_started_at": "2026-12-01T20:44:29+08:00",
-  "results": []
+  "completed_at": "2026-12-01T20:48:58+08:00",
+  "paired_seed_gate": {
+    "historical_frequency_only_best_validation_mae": 11.626674,
+    "historical_frequency_only_test_mae": 12.596558,
+    "passed": false,
+    "seeds_2026_and_1_started": false
+  },
+  "results": [
+    {
+      "variant": "fullv2_dynamic_consistency",
+      "best_epoch": 119,
+      "epochs_completed": 219,
+      "best_validation_mae": 11.819286,
+      "test_mae": 12.757027,
+      "test_rmse": 21.500570,
+      "test_mape_percent": 15.4203,
+      "test_wmape_percent": 10.8092
+    }
+  ]
 }
