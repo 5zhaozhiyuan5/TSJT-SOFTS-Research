@@ -5,7 +5,6 @@ selects checkpoints using validation MAE only and evaluates the test split once
 after training, avoiding test-set leakage during model selection.
 """
 import argparse
-import csv
 import json
 import logging
 import math
@@ -79,7 +78,6 @@ def parse_args():
         default=3,
         help="Always log the first N batches of each epoch.",
     )
-    parser.add_argument("--num_workers", type=int, default=4)
     parser.add_argument("--print_model", action="store_true")
     return parser.parse_args()
 
@@ -133,6 +131,7 @@ def parameter_groups(model):
         "target_node_embedding": [],
         "target_time_embedding": [],
         "frequency_prompt": [],
+        "rpr_shared_embedding": [],
         "other_trainable": [],
     }
     for name, param in model.named_parameters():
@@ -144,6 +143,8 @@ def parameter_groups(model):
             groups["target_time_embedding"].append((name, param))
         elif name.startswith("freq_prompt"):
             groups["frequency_prompt"].append((name, param))
+        elif name.startswith("shared_embed"):
+            groups["rpr_shared_embedding"].append((name, param))
         else:
             groups["other_trainable"].append((name, param))
     return groups
@@ -720,14 +721,17 @@ def main():
         )
     )
     run_dir = args.save_dir or os.path.join("./logs", run_name)
+    if os.path.isdir(run_dir) and os.listdir(run_dir):
+        run_dir = run_dir + "_" + timestamp
     os.makedirs(run_dir, exist_ok=True)
     logger = make_logger(run_dir)
 
     set_seed(args.seed)
-    device = torch.device(
-        args.device if args.device != "cuda:0" or torch.cuda.is_available()
-        else "cpu"
-    )
+    if args.device.startswith("cuda") and not torch.cuda.is_available():
+        logger.warning("[DEVICE_FALLBACK] CUDA requested but unavailable; using CPU.")
+        device = torch.device("cpu")
+    else:
+        device = torch.device(args.device)
     if device.type == "cuda":
         torch.cuda.set_device(device)
         torch.cuda.empty_cache()
