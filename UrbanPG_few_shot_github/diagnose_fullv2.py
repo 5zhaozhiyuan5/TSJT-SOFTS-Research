@@ -114,8 +114,10 @@ def collect_pattern_reservoir(loader, max_vectors, seed):
 
     for batch_index, (x, _) in enumerate(loader):
         traffic = x[..., 0].cpu().numpy().astype(np.float32, copy=False)
-        differences = np.diff(traffic, axis=1)
-        differences = differences - differences.mean(axis=1, keepdims=True)
+        # Convert [B, T-1, N] to one temporal-difference vector per
+        # (window, node): [B, N, T-1]. Normalize along time, not across nodes.
+        differences = np.diff(traffic, axis=1).transpose(0, 2, 1)
+        differences = differences - differences.mean(axis=-1, keepdims=True)
         norms = np.linalg.norm(differences, axis=-1, keepdims=True)
         valid = norms.squeeze(-1) > 1e-6
         patterns = differences / np.maximum(norms, 1e-8)
