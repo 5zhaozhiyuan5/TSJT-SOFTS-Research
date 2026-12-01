@@ -24,5 +24,17 @@
     "mae_max": 12.446,
     "rmse_max": 20.6486
   },
-  "test_evaluation": "once after validation-MAE checkpoint selection"
+  "test_evaluation": "once after validation-MAE checkpoint selection",
+  "result": {
+    "status": "complete",
+    "best_epoch": 127,
+    "epochs_completed": 227,
+    "best_validation_mae": 11.6190757751465,
+    "test_mae": 12.5886144638062,
+    "test_rmse": 21.2435150146484,
+    "test_mape_percent": 15.264356136322,
+    "test_wmape_percent": 10.6665402650833,
+    "joint_two_percent_target_met": false,
+    "log_archive_sha256": "6e1ba91aef79850dff9f484235b1d8c8bc24abeaf2d6488d0ce627de94cc856b"
+  }
 }
