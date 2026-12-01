@@ -540,7 +540,7 @@ def build_diagnostic_summary(epoch_records, parameter_records, best_epoch, args,
             "mode_bank_source": "target_train_history_only",
             "future_labels_in_bank": False,
             "validation_test_samples_in_bank": False,
-            "training_overlap_exclusion_steps": int(args.bank_exclusion_steps),
+            "all_split_query_overlap_exclusion_steps": int(args.bank_exclusion_steps),
         },
     }
 
@@ -778,8 +778,8 @@ def main():
         model.ramp_prompt.use_retrieval,
     )
 
-    # The module uses input_len as the minimum history-overlap interval.
-    # Keep the requested exclusion explicit and fail if it is weaker.
+    # Require the overlap mask to cover at least the complete input history
+    # for train, validation, and test queries.
     if args.bank_exclusion_steps < args.input_len and model.ramp_prompt.use_retrieval:
         raise ValueError(
             "bank_exclusion_steps must be >= input_len to prevent overlapping-history retrieval."
