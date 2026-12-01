@@ -27,7 +27,8 @@ run_one() {
   echo "[COMPLETE] $name $(date -Is)" | tee -a "$ROOT/runner.log"
 }
 
-run_one frequency_consistency_control
+# The control is already complete and reproducible in iteration 06. Reuse it;
+# do not spend another run on the same configuration.
 run_one frequency_consistency_ema099 \
   --ema_personalization \
   --ema_decay 0.99

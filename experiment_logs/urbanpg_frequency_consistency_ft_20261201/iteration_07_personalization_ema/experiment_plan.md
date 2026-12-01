@@ -14,17 +14,18 @@ target-specific updates without adding another learned correction.
 
 ## Runs
 
-| Run | Frequency prompt | Pattern consistency | Personalization EMA |
-|---|---:|---:|---:|
-| `frequency_consistency_control` | on | on | off |
-| `frequency_consistency_ema099` | on | on | decay 0.99 |
+| Run | Frequency prompt | Pattern consistency | Personalization EMA | Status |
+|---|---:|---:|---:|---|
+| `frequency_consistency_control` | on | on | off | Reuse completed iteration 06 result; do not rerun |
+| `frequency_consistency_ema099` | on | on | decay 0.99 | New candidate to run |
 
 EMA tracks the trainable target node/time embeddings, RPR shared embedding,
 and frequency prompt after each optimizer step. The frozen backbone remains
 unchanged. The EMA weights are evaluated on validation data and used for
 validation-MAE checkpoint selection; the test set is evaluated once after
-selection. Both runs use the same source checkpoint, split, seed, batch size
-16, optimizer, and early-stopping patience 100.
+selection. The EMA candidate uses the same source checkpoint, split, seed,
+batch size 16, optimizer, and early-stopping patience 100 as the reused
+iteration 06 control.
 
 ## Success criteria
 
