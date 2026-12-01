@@ -67,6 +67,8 @@ def parse_args():
     parser.add_argument(
         "--regression_lora_horizon_smoothness", type=float, default=0.1
     )
+    parser.add_argument("--ema_personalization", action="store_true")
+    parser.add_argument("--ema_decay", type=float, default=0.99)
     parser.add_argument("--history_adapter_l2", type=float, default=0.1)
     parser.add_argument(
         "--history_adapter_horizon_smoothness", type=float, default=0.1
@@ -270,6 +272,38 @@ def parameter_snapshot(groups):
         }
         for group_name, params in groups.items()
     }
+
+
+def initialize_parameter_ema(model):
+    return {
+        name: param.detach().clone()
+        for name, param in model.named_parameters()
+        if param.requires_grad
+    }
+
+
+@torch.no_grad()
+def update_parameter_ema(model, ema_state, decay):
+    for name, param in model.named_parameters():
+        if param.requires_grad:
+            ema_state[name].mul_(decay).add_(param.detach(), alpha=1.0 - decay)
+
+
+@torch.no_grad()
+def swap_in_ema_parameters(model, ema_state):
+    live_state = {}
+    for name, param in model.named_parameters():
+        if param.requires_grad:
+            live_state[name] = param.detach().clone()
+            param.copy_(ema_state[name])
+    return live_state
+
+
+@torch.no_grad()
+def restore_live_parameters(model, live_state):
+    for name, param in model.named_parameters():
+        if name in live_state:
+            param.copy_(live_state[name])
 
 
 def parameter_delta(groups, before):
@@ -595,6 +629,7 @@ def train_one_epoch(
     epoch,
     logger,
     batch_jsonl_path,
+    ema_state=None,
 ):
     model.train()
     batch_records = []
@@ -736,6 +771,8 @@ def train_one_epoch(
                 grad_clip_pre_norm = total_gradient_norm(trainable_now)
             grad_clip_post_norm = total_gradient_norm(trainable_now)
             optimizer.step()
+            if ema_state is not None:
+                update_parameter_ema(model, ema_state, args.ema_decay)
 
             batch_size = int(x.shape[0])
             total_samples += batch_size
@@ -1169,6 +1206,14 @@ def build_diagnostic_summary(epoch_records, parameter_records, best_epoch, args)
                 "Regression LoRA parameters barely changed at the best epoch."
             )
 
+    if args.ema_personalization:
+        diagnostics["personalization_ema"] = {
+            "enabled": True,
+            "decay": float(args.ema_decay),
+            "update_frequency": "each_optimizer_step",
+            "validation_and_test_weights": "ema",
+        }
+
     for group_name in ("target_node_embedding", "target_time_embedding"):
         grad_norm = float(
             best_record.get(group_name + "_grad_norm", 0.0)
@@ -1208,6 +1253,8 @@ def main():
         raise ValueError("Regression-LoRA regularization weights must be non-negative.")
     if args.regression_lora_rank <= 0 or args.regression_lora_alpha <= 0:
         raise ValueError("Regression-LoRA rank and alpha must be positive.")
+    if not 0.0 <= args.ema_decay < 1.0:
+        raise ValueError("ema_decay must be in [0, 1).")
     if args.late_horizon_boost < 0:
         raise ValueError("late_horizon_boost must be non-negative.")
     if not 0.0 <= args.rmse_loss_weight <= 1.0:
@@ -1260,6 +1307,8 @@ def main():
         "output_calibration_enabled": args.use_output_calibration,
         "history_adapter_enabled": args.use_history_adapter,
         "regression_lora_enabled": args.use_regression_lora,
+        "ema_personalization_enabled": args.ema_personalization,
+        "ema_decay": args.ema_decay,
         "late_horizon_boost": args.late_horizon_boost,
         "rmse_loss_weight": args.rmse_loss_weight,
     })
@@ -1305,6 +1354,11 @@ def main():
         trainable_params,
         lr=args.learning_rate,
         weight_decay=args.weight_decay,
+    )
+    ema_state = (
+        initialize_parameter_ema(model)
+        if args.ema_personalization
+        else None
     )
     logger.info(
         "[OPTIMIZER] Ranger | lr=%g | weight_decay=%g | grad_clip=%g",
@@ -1362,6 +1416,12 @@ def main():
         args.regression_lora_l2,
         args.regression_lora_horizon_smoothness,
     )
+    logger.info(
+        "[EMA_CONFIG] enabled=%s | decay=%g | update_frequency=each_optimizer_step | "
+        "validation_and_test_use_ema=true",
+        args.ema_personalization,
+        args.ema_decay,
+    )
 
     batch_jsonl_path = os.path.join(run_dir, "batch_metrics.jsonl")
     epoch_records = []
@@ -1386,10 +1446,20 @@ def main():
             epoch,
             logger,
             batch_jsonl_path,
+            ema_state,
         )
-        valid_result, valid_horizons = evaluate(
-            model, valid_loader, scaler, device, args, "valid", logger
+        live_parameters = (
+            swap_in_ema_parameters(model, ema_state)
+            if ema_state is not None
+            else None
         )
+        try:
+            valid_result, valid_horizons = evaluate(
+                model, valid_loader, scaler, device, args, "valid", logger
+            )
+        finally:
+            if live_parameters is not None:
+                restore_live_parameters(model, live_parameters)
 
         epoch_record = {
             "epoch": epoch,
@@ -1484,13 +1554,22 @@ def main():
             best_epoch = epoch
             epochs_without_improvement = 0
             checkpoint_path = os.path.join(run_dir, "best_model.pth")
-            torch.save({
-                "epoch": epoch,
-                "valid_mae": best_valid_mae,
-                "model_state_dict": model.state_dict(),
-                "optimizer_state_dict": optimizer.state_dict(),
-                "config": config,
-            }, checkpoint_path)
+            live_parameters = (
+                swap_in_ema_parameters(model, ema_state)
+                if ema_state is not None
+                else None
+            )
+            try:
+                torch.save({
+                    "epoch": epoch,
+                    "valid_mae": best_valid_mae,
+                    "model_state_dict": model.state_dict(),
+                    "optimizer_state_dict": optimizer.state_dict(),
+                    "config": config,
+                }, checkpoint_path)
+            finally:
+                if live_parameters is not None:
+                    restore_live_parameters(model, live_parameters)
             logger.info(
                 "[BEST_UPDATE] epoch=%d | valid_mae=%.6f | checkpoint=%s",
                 best_epoch,

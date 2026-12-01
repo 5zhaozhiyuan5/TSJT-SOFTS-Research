@@ -73,6 +73,13 @@ replace the UrbanPG general backbone or rewrite STCA.
    controlled by `--regression_lora_l2` and
    `--regression_lora_horizon_smoothness`.
 
+9. **Optional EMA of personalization parameters** (`train_fine_personalized.py`):
+   maintains an exponential moving average of all trainable target-specific
+   parameters after each optimizer step. With `--ema_personalization`, the EMA
+   weights are used for validation-based checkpoint selection and final test
+   evaluation; training continues from the live optimizer parameters. Set the
+   smoothing rate with `--ema_decay` (default 0.99).
+
 ## Run
 
 From UrbanPG_few_shot_github:
@@ -151,6 +158,10 @@ terms.
 When the regression LoRA adapter is enabled, logs include its trainable
 parameter count, rank/scale, correction magnitude, gradient/update norms, and
 L2/smoothness penalties.
+
+When personalization EMA is enabled, the resolved decay and EMA use for
+validation, checkpointing, and test evaluation are recorded in the run config
+and diagnostic summary.
 
 When a non-default late-horizon/RMSE objective is enabled, batch and epoch
 logs record unweighted MAE/RMSE, weighted MAE/RMSE objective components, and
