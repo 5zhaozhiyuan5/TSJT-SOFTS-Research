@@ -49,9 +49,11 @@ descriptor before generating low-rank prompt coefficients.
 
 ### C: Full RAMP
 
-Combines the multi-scale descriptors and retrieval. A reliability gate receives
-spectral entropy, log-energy, and retrieval confidence, and controls the
-strength of the low-rank residual added to the original calendar prompt.
+Combines the multi-scale descriptors and retrieval. Only this full arm adds a
+learned reliability gate that receives spectral entropy, log-energy, and
+retrieval confidence, and controls the strength of the low-rank residual
+added to the original calendar prompt. Arms A and B use a unit residual gate
+so their individual contributions remain easier to isolate.
 
 For every arm, the resulting residual is added to the existing UrbanPG
 calendar prompt. The original STCA and prediction head remain unchanged.
@@ -62,10 +64,11 @@ The mode bank is built only from the traffic-history channel of the target
 city's training windows. It contains no future labels. Validation and test
 windows are never inserted into the bank.
 
-For a training query, all bank windows whose history interval overlaps the
-query history are excluded. The default exclusion radius is 12 time steps,
-matching the 12-step input window. Validation/test queries retrieve from the
-same fixed train-only bank without querying other validation/test samples.
+For every train, validation, and test query, bank windows whose history
+interval overlaps the query history are excluded. The default exclusion
+radius is 12 time steps, matching the 12-step input window. Validation/test
+queries retrieve only from the fixed train-only bank; they never query other
+validation/test samples.
 
 Retrieval is node-specific: a query node is compared only with the same target
 node in candidate training windows. Similarity uses normalized real/imaginary
