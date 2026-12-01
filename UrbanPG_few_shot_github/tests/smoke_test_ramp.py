@@ -9,6 +9,8 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from ramp_components import RAMPTemporalPrompt, build_train_mode_bank
+from model_pre import UrbanPG as PretrainUrbanPG
+from model_fine_ramp import UrbanPGRAMPFT
 
 
 def main():
@@ -76,7 +78,68 @@ def main():
             )
         )
 
-    print("[PASS] all RAMP arms: forward, finite values, overlap mask, backward")
+    # Integration smoke test: the unchanged UrbanPG backbone/STCA path accepts
+    # the RAMP residual and only target prompts plus RAMP parameters are trainable.
+    backbone = PretrainUrbanPG(
+        device=device,
+        input_dim=3,
+        d_model=256,
+        input_len=12,
+        output_len=12,
+    ).to(device)
+    for parameter in backbone.parameters():
+        parameter.requires_grad = False
+
+    model_input = torch.randn(2, 12, 7, 3, device=device)
+    model_input[..., 1] = torch.rand(2, 12, 7, device=device)
+    model_input[..., 2] = torch.randint(0, 7, (2, 12, 7), device=device).float()
+
+    for experiment in ("A", "B", "C"):
+        model = UrbanPGRAMPFT(
+            device=device,
+            input_dim=3,
+            d_model=256,
+            num_nodes=7,
+            input_len=12,
+            output_len=12,
+            model_p=backbone,
+            experiment=experiment,
+            ramp_rank=4,
+        ).to(device)
+        for module_name in ("conv", "st_module", "regression_layer"):
+            for parameter in getattr(model, module_name).parameters():
+                parameter.requires_grad = False
+        model.set_mode_bank(mode_bank)
+
+        prediction, auxiliary = model(
+            model_input,
+            training=True,
+            return_aux=True,
+            query_starts=bank_starts[:2],
+        )
+        assert prediction.shape == (2, 12, 7, 1), (experiment, prediction.shape)
+        assert torch.isfinite(prediction).all()
+        assert all(
+            not parameter.requires_grad
+            for module_name in ("conv", "st_module", "regression_layer")
+            for parameter in getattr(model, module_name).parameters()
+        )
+        prediction.square().mean().backward()
+        assert model.node_emb.grad is not None
+        assert model.t_emb.time_day1.grad is not None
+        assert model.ramp_prompt.prompt_basis.grad is not None
+        assert torch.isfinite(model.ramp_prompt.prompt_basis.grad).all()
+        print(
+            "[PASS] UrbanPG integration {} prediction={} prompt_ratio={:.6e}".format(
+                experiment,
+                tuple(prediction.shape),
+                auxiliary["ramp_diagnostics"].get(
+                    "ramp_prompt_ratio", torch.tensor(0.0)
+                ).item(),
+            )
+        )
+
+    print("[PASS] all RAMP arms: component and UrbanPG integration smoke tests")
 
 
 if __name__ == "__main__":
