@@ -26,6 +26,15 @@ replace the UrbanPG general backbone or rewrite STCA.
    selects the checkpoint using validation MAE, and evaluates test once
    after training.
 
+4. **Optional personalized RevIN adapter** (`personalized_ft.py`,
+   `PersonalizedRevIN`): computes input-window mean and variance per target
+   node, applies a learnable per-node affine transform, and reverses the same
+   statistics on forecasts. Enable it with `--use_revin_adapter`. For the
+   consistency view, the original window's statistics are reused so the weak
+   augmentation is not normalized away. This adapts the reversible
+   normalization-and-denormalization idea from [RevIN (ICLR 2022)](https://openreview.net/pdf?id=cGDAkQo1C0p)
+   to the target-node traffic channel.
+
 ## Run
 
 From UrbanPG_few_shot_github:
@@ -47,12 +56,13 @@ folder and node count (CAD5: 211, CAD3: 480).
 Use the same seed, data split, source checkpoint, optimizer, and training
 budget for every run.
 
-| Run | Frequency prompt | Pattern consistency | Command switch |
-|---|---:|---:|---|
-| Fine-tuning control | off | off | --no_freq_prompt --no_consistency |
-| Frequency only | on | off | --no_consistency |
-| Consistency only | off | on | --no_freq_prompt |
-| Full method | on | on | no disabling flags |
+| Run | Frequency prompt | Pattern consistency | RevIN adapter | Command switch |
+|---|---:|---:|---:|---|
+| Fine-tuning control | off | off | off | --no_freq_prompt --no_consistency |
+| Frequency only | on | off | off | --no_consistency |
+| Consistency only | off | on | off | --no_freq_prompt |
+| Full method | on | on | off | no disabling flags |
+| RevIN ablation | varies | varies | on | --use_revin_adapter |
 
 The no-module run is the clean control under the same new runner. The untouched
 official train_fine.py can additionally be reported as the repository's

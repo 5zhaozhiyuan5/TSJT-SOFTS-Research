@@ -55,6 +55,7 @@ def parse_args():
     # Both proposed methods are enabled by default; each can be ablated alone.
     parser.add_argument("--no_freq_prompt", action="store_true")
     parser.add_argument("--no_consistency", action="store_true")
+    parser.add_argument("--use_revin_adapter", action="store_true")
     parser.add_argument("--lambda_cons", type=float, default=0.05)
     parser.add_argument("--freq_hidden_dim", type=int, default=64)
     parser.add_argument("--freq_alpha_init", type=float, default=0.05)
@@ -132,6 +133,7 @@ def parameter_groups(model):
         "target_time_embedding": [],
         "frequency_prompt": [],
         "rpr_shared_embedding": [],
+        "revin_adapter": [],
         "other_trainable": [],
     }
     for name, param in model.named_parameters():
@@ -145,6 +147,8 @@ def parameter_groups(model):
             groups["frequency_prompt"].append((name, param))
         elif name.startswith("shared_embed"):
             groups["rpr_shared_embedding"].append((name, param))
+        elif name.startswith("revin_adapter"):
+            groups["revin_adapter"].append((name, param))
         else:
             groups["other_trainable"].append((name, param))
     return groups
@@ -329,6 +333,7 @@ def build_model(args, device, logger):
         use_freq_prompt=not args.no_freq_prompt,
         freq_hidden_dim=args.freq_hidden_dim,
         freq_alpha_init=args.freq_alpha_init,
+        use_revin_adapter=args.use_revin_adapter,
     ).to(device)
 
     # The pretrained general backbone remains frozen. Target node/time prompts
@@ -344,11 +349,12 @@ def build_model(args, device, logger):
         raise RuntimeError("No trainable parameters found.")
     logger.info(
         "[MODEL] total_params=%d | trainable_params=%d | "
-        "freq_prompt=%s | consistency=%s",
+        "freq_prompt=%s | consistency=%s | revin=%s",
         sum(param.numel() for param in model.parameters()),
         sum(param.numel() for param in trainable),
         not args.no_freq_prompt,
         not args.no_consistency,
+        args.use_revin_adapter,
     )
     for group_name, params in groups.items():
         logger.info(
@@ -493,6 +499,7 @@ def train_one_epoch(
                 context_view = model.get_prompt_context(
                     view,
                     node_emb_override=auxiliary["node_emb_used"],
+                    revin_stats=auxiliary.get("revin_stats"),
                 )
                 consistency_loss, consistency_diag = (
                     traffic_pattern_aware_consistency_loss(
@@ -568,6 +575,12 @@ def train_one_epoch(
                 batch_record.update(
                     {key: scalar(value) for key, value in freq_diag.items()}
                 )
+            revin_diag = auxiliary.get("revin_diagnostics")
+            if revin_diag is not None:
+                add_numeric(diagnostic_values, revin_diag)
+                batch_record.update(
+                    {key: scalar(value) for key, value in revin_diag.items()}
+                )
             batch_record.update(
                 {key: scalar(value) for key, value in consistency_diag.items()}
             )
@@ -587,7 +600,8 @@ def train_one_epoch(
                     "| cons_cos=%.4f neg_ratio=%.4f valid_anchor=%.4f "
                     "| pattern_sim=%.4f excluded=%.4f "
                     "| clip_pre/post=%.3e/%.3e aug_delta=%.3e "
-                    "| freq_gate=%.4f freq_delta=%.3e | gpu=%.1f/%.1fMB",
+                    "| freq_gate=%.4f freq_delta=%.3e "
+                    "| revin_scale=%.4f revin_bias=%.3e | gpu=%.1f/%.1fMB",
                     epoch,
                     batch_index + 1,
                     len(train_loader),
@@ -607,6 +621,8 @@ def train_one_epoch(
                     augmentation_rel_delta,
                     scalar(freq_diag.get("freq_gate", 0.0)) if freq_diag else 0.0,
                     scalar(freq_diag.get("freq_delta_norm", 0.0)) if freq_diag else 0.0,
+                    scalar(revin_diag.get("revin_scale_mean", 1.0)) if revin_diag else 1.0,
+                    scalar(revin_diag.get("revin_bias_abs_mean", 0.0)) if revin_diag else 0.0,
                     allocated,
                     peak,
                 )
@@ -757,6 +773,32 @@ def build_diagnostic_summary(epoch_records, parameter_records, best_epoch, args)
                 "Pattern-filtered InfoNCE is inactive at the best epoch; inspect negative-pair availability."
             )
 
+    if args.use_revin_adapter:
+        revin_grad = float(
+            best_record.get("revin_adapter_grad_norm", 0.0)
+        )
+        revin_delta = float(
+            parameter_record.get("revin_adapter_delta_norm", 0.0)
+        )
+        diagnostics["revin_adapter"] = {
+            "scale_mean": float(best_record.get("revin_scale_mean", 1.0)),
+            "scale_min": float(best_record.get("revin_scale_min", 1.0)),
+            "scale_max": float(best_record.get("revin_scale_max", 1.0)),
+            "bias_abs_mean": float(best_record.get("revin_bias_abs_mean", 0.0)),
+            "input_std_mean": float(best_record.get("revin_input_std_mean", 0.0)),
+            "low_std_ratio": float(best_record.get("revin_low_std_ratio", 0.0)),
+            "gradient_norm": revin_grad,
+            "parameter_delta_norm": revin_delta,
+        }
+        if revin_grad < 1e-10:
+            diagnostics["warnings"].append(
+                "RevIN adapter receives almost no gradient at the best epoch."
+            )
+        if revin_delta < 1e-10:
+            diagnostics["warnings"].append(
+                "RevIN adapter parameters barely changed at the best epoch."
+            )
+
     for group_name in ("target_node_embedding", "target_time_embedding"):
         grad_norm = float(
             best_record.get(group_name + "_grad_norm", 0.0)
@@ -826,6 +868,7 @@ def main():
         "device_resolved": str(device),
         "freq_prompt_enabled": not args.no_freq_prompt,
         "consistency_enabled": not args.no_consistency,
+        "revin_adapter_enabled": args.use_revin_adapter,
     })
     safe_json_dump(os.path.join(run_dir, "config.json"), config)
     logger.info("[START] run_dir=%s", run_dir)
@@ -895,6 +938,12 @@ def main():
         args.freq_hidden_dim,
         args.freq_alpha_init,
     )
+    logger.info(
+        "[REVIN_CONFIG] enabled=%s | per_node=true | input_window=%d | "
+        "learnable_affine=true | shared_stats_for_consistency_views=true",
+        args.use_revin_adapter,
+        args.input_len,
+    )
 
     batch_jsonl_path = os.path.join(run_dir, "batch_metrics.jsonl")
     epoch_records = []
@@ -949,7 +998,8 @@ def main():
             "valid_mae=%.6f valid_rmse=%.6f | "
             "grad(node/time/freq)=%.3e/%.3e/%.3e | "
             "param_delta(node/time/freq)=%.3e/%.3e/%.3e | "
-            "freq_ratio=%.4f | seconds=%.2f",
+            "freq_ratio=%.4f | revin_grad=%.3e revin_delta=%.3e "
+            "revin_scale=%.4f | seconds=%.2f",
             epoch,
             train_result["train_loss"],
             train_result["train_supervised_loss"],
@@ -963,6 +1013,9 @@ def main():
             parameter_changes.get("target_time_embedding_delta_norm", 0.0),
             parameter_changes.get("frequency_prompt_delta_norm", 0.0),
             train_result.get("freq_prompt_ratio", 0.0),
+            train_result.get("revin_adapter_grad_norm", 0.0),
+            parameter_changes.get("revin_adapter_delta_norm", 0.0),
+            train_result.get("revin_scale_mean", 1.0),
             train_result["train_seconds"],
         )
 

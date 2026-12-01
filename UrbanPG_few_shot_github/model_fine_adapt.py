@@ -1,14 +1,14 @@
 """UrbanPG target-city fine-tuning adapter.
 
 This subclass leaves the pretrained convolution, STCA encoder and prediction
-head untouched. It only adds an optional frequency-conditioned residual to
-the target temporal prompt and exposes a prompt-conditioned feature for the
-auxiliary consistency objective.
+head untouched. It adds optional frequency-conditioned and reversible
+normalization adapters to target fine-tuning and exposes a prompt-conditioned
+feature for the auxiliary consistency objective.
 """
 import torch
 
 from model_fine import UrbanPG
-from personalized_ft import FrequencyAwareTemporalPrompt
+from personalized_ft import FrequencyAwareTemporalPrompt, PersonalizedRevIN
 
 
 class UrbanPGPersonalizedFT(UrbanPG):
@@ -25,6 +25,7 @@ class UrbanPGPersonalizedFT(UrbanPG):
         use_freq_prompt=False,
         freq_hidden_dim=64,
         freq_alpha_init=0.05,
+        use_revin_adapter=False,
     ):
         super().__init__(
             device=device,
@@ -37,6 +38,11 @@ class UrbanPGPersonalizedFT(UrbanPG):
             model_p=model_p,
         )
         self.use_freq_prompt = bool(use_freq_prompt)
+        self.revin_adapter = (
+            PersonalizedRevIN(num_nodes=num_nodes)
+            if use_revin_adapter
+            else None
+        )
         self.freq_prompt = (
             FrequencyAwareTemporalPrompt(
                 input_len=input_len,
@@ -47,6 +53,11 @@ class UrbanPGPersonalizedFT(UrbanPG):
             if self.use_freq_prompt
             else None
         )
+
+    def _prepare_input(self, x, revin_stats=None):
+        if self.revin_adapter is None:
+            return x, None, None
+        return self.revin_adapter.normalize_input(x, stats=revin_stats)
 
     def _temporal_prompt(self, x):
         """Build the original calendar prompt and optional frequency residual."""
@@ -90,17 +101,20 @@ class UrbanPGPersonalizedFT(UrbanPG):
         )
         return node_embedding_base, node_prompt
 
-    def get_prompt_context(self, x, node_emb_override=None):
+    def get_prompt_context(
+        self, x, node_emb_override=None, revin_stats=None
+    ):
         """Return the prompt-conditioned representation entering STCA.
 
         This computes only the frozen input projection and the existing STCA
         normalization/modulation input; it does not execute STCA a second time.
         """
+        model_input, _, _ = self._prepare_input(x, revin_stats=revin_stats)
         node_embedding_base, node_prompt = self._get_node_prompt(
-            x, training=False, node_emb_override=node_emb_override
+            model_input, training=False, node_emb_override=node_emb_override
         )
-        temporal_prompt, _ = self._temporal_prompt(x)
-        projected_traffic = self.conv(x[..., 0:1])
+        temporal_prompt, _ = self._temporal_prompt(model_input)
+        projected_traffic = self.conv(model_input[..., 0:1])
         normalized_traffic = self.st_module.norm1(projected_traffic)
         prompt_context = normalized_traffic * (1.0 + temporal_prompt) + node_prompt
         return prompt_context
@@ -113,12 +127,13 @@ class UrbanPGPersonalizedFT(UrbanPG):
         node_emb_override=None,
     ):
         # x: [B, T, N, 3], traffic channel first, calendar features next.
+        model_input, revin_stats, revin_diagnostics = self._prepare_input(x)
         node_embedding_base, node_prompt = self._get_node_prompt(
-            x, training=training, node_emb_override=node_emb_override
+            model_input, training=training, node_emb_override=node_emb_override
         )
-        temporal_prompt, freq_diagnostics = self._temporal_prompt(x)
+        temporal_prompt, freq_diagnostics = self._temporal_prompt(model_input)
 
-        projected_traffic = self.conv(x[..., 0:1])
+        projected_traffic = self.conv(model_input[..., 0:1])
         hidden = self.st_module(
             projected_traffic,
             temporal_prompt,
@@ -126,6 +141,10 @@ class UrbanPGPersonalizedFT(UrbanPG):
             node_embedding_base,
         )
         prediction = self.regression_layer(hidden)
+        if self.revin_adapter is not None:
+            prediction = self.revin_adapter.denormalize(
+                prediction, revin_stats
+            )
 
         if not return_aux:
             return prediction
@@ -136,6 +155,8 @@ class UrbanPGPersonalizedFT(UrbanPG):
             "prompt_context": prompt_context,
             "node_emb_used": node_embedding_base,
             "freq_diagnostics": freq_diagnostics,
+            "revin_stats": revin_stats,
+            "revin_diagnostics": revin_diagnostics,
             "rpr_diagnostics": {
                 "rpr_replace_probability": float(self.p),
                 "rpr_shared_strategy_probability": float(self.alpha),

@@ -109,6 +109,87 @@ class FrequencyAwareTemporalPrompt(nn.Module):
         return delta, diagnostics
 
 
+class PersonalizedRevIN(nn.Module):
+    """Per-node reversible instance normalization with target affine terms.
+
+    The statistics are computed from each input window, independently for
+    each target node. The same statistics and affine parameters are reversed
+    on the forecast so outputs remain in the original globally standardized
+    traffic space expected by the dataset scaler.
+    """
+
+    def __init__(self, num_nodes, eps=1e-5):
+        super().__init__()
+        if int(num_nodes) <= 0:
+            raise ValueError("num_nodes must be positive.")
+        self.num_nodes = int(num_nodes)
+        self.eps = float(eps)
+        self.diagnostic_std_threshold = 0.05
+        self.log_scale = nn.Parameter(torch.zeros(self.num_nodes))
+        self.bias = nn.Parameter(torch.zeros(self.num_nodes))
+
+    def _affine(self):
+        scale = self.log_scale.exp().view(1, 1, self.num_nodes)
+        bias = self.bias.view(1, 1, self.num_nodes)
+        return scale, bias
+
+    def normalize(self, traffic, stats=None):
+        if traffic.ndim != 3 or traffic.shape[-1] != self.num_nodes:
+            raise ValueError(
+                "traffic must have shape [B,T,{}], got {}".format(
+                    self.num_nodes, tuple(traffic.shape)
+                )
+            )
+        if stats is None:
+            mean = traffic.mean(dim=1, keepdim=True).detach()
+            stdev = torch.sqrt(
+                traffic.var(dim=1, unbiased=False, keepdim=True) + self.eps
+            ).detach()
+            stats = (mean, stdev)
+        else:
+            mean, stdev = stats
+
+        scale, bias = self._affine()
+        normalized = (traffic - mean) / stdev
+        normalized = normalized * scale + bias
+        diagnostics = {
+            "revin_scale_mean": scale.detach().mean(),
+            "revin_scale_min": scale.detach().min(),
+            "revin_scale_max": scale.detach().max(),
+            "revin_bias_abs_mean": bias.detach().abs().mean(),
+            "revin_input_std_mean": stdev.detach().mean(),
+            "revin_low_std_ratio": (
+                stdev.detach() < self.diagnostic_std_threshold
+            ).float().mean(),
+        }
+        return normalized, stats, diagnostics
+
+    def normalize_input(self, x, stats=None):
+        if x.ndim != 4 or x.shape[2] != self.num_nodes:
+            raise ValueError(
+                "x must have shape [B,T,{},C], got {}".format(
+                    self.num_nodes, tuple(x.shape)
+                )
+            )
+        normalized, stats, diagnostics = self.normalize(x[..., 0], stats=stats)
+        x_normalized = x.clone()
+        x_normalized[..., 0] = normalized
+        return x_normalized, stats, diagnostics
+
+    def denormalize(self, prediction, stats):
+        if prediction.ndim != 4 or prediction.shape[2] != self.num_nodes:
+            raise ValueError(
+                "prediction must have shape [B,H,{},1], got {}".format(
+                    self.num_nodes, tuple(prediction.shape)
+                )
+            )
+        mean, stdev = stats
+        scale, bias = self._affine()
+        restored = (prediction[..., 0] - bias) / scale.clamp_min(self.eps)
+        restored = restored * stdev + mean
+        return restored.unsqueeze(-1)
+
+
 def make_weak_traffic_view(x, noise_std=0.02, scale_std=0.01):
     """Create a weak view by perturbing traffic only; time features stay intact.
 
