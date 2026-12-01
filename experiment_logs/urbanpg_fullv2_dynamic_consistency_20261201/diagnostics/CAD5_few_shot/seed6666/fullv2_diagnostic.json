@@ -1,0 +1,99 @@
+{
+  "config": {
+    "dataset_name": "/home/zhaozhiyuan/urbanpg_fewshot_20261129/code/data/CAD5_few_shot",
+    "resolved_data_dir": "/home/zhaozhiyuan/urbanpg_fewshot_20261129/code/data/CAD5_few_shot",
+    "split_used": "train_only",
+    "input_len": 12,
+    "output_len": 12,
+    "batch_size": 16,
+    "seed": 6666,
+    "max_pattern_vectors": 2048,
+    "max_batches": 32,
+    "noise_std": 0.02,
+    "scale_std": 0.01,
+    "device": "cuda:0"
+  },
+  "pattern_similarity": {
+    "valid_pattern_count": 76297,
+    "sampled_pattern_count": 2048,
+    "sampled_pair_count": 2096128,
+    "quantiles": {
+      "p50": 0.002083291416056454,
+      "p75": 0.24660538136959076,
+      "p90": 0.4487695574760437,
+      "p95": 0.5558832883834838,
+      "p99": 0.720168040394783
+    },
+    "recommended_threshold_p95": 0.5558832883834838,
+    "sampling": "deterministic reservoir sampling over training windows/nodes"
+  },
+  "representation": {
+    "augmentation_relative_delta": {
+      "mean": 0.01074375351073142,
+      "std": 0.0006237774346128673,
+      "min": 0.009869901425973847,
+      "max": 0.012368122881212383
+    },
+    "full_view_positive_cosine": {
+      "mean": 0.9973072689026594,
+      "std": 0.000300347006951091,
+      "min": 0.9969620108604431,
+      "max": 0.9980049729347229
+    },
+    "dynamic_view_positive_cosine": {
+      "mean": 0.9972143694758415,
+      "std": 0.000285598621022085,
+      "min": 0.9968771934509277,
+      "max": 0.9978927969932556
+    },
+    "traffic_rms": {
+      "mean": 0.9999275971204042,
+      "std": 3.715125232734683e-05,
+      "min": 0.9998590350151062,
+      "max": 0.9999778866767883
+    },
+    "temporal_prompt_rms": {
+      "mean": 0.15439128642901778,
+      "std": 0.010599013361274369,
+      "min": 0.13582377135753632,
+      "max": 0.1725635826587677
+    },
+    "node_prompt_rms": {
+      "mean": 0.13467973470687866,
+      "std": 0.0,
+      "min": 0.13467973470687866,
+      "max": 0.13467973470687866
+    },
+    "dynamic_context_rms": {
+      "mean": 0.9626325648277998,
+      "std": 0.03564115854978888,
+      "min": 0.8989611268043518,
+      "max": 1.0050755739212036
+    },
+    "full_context_rms": {
+      "mean": 0.9720725435763597,
+      "std": 0.03508721519398368,
+      "min": 0.908798336982727,
+      "max": 1.0139849185943604
+    },
+    "node_to_dynamic_ratio": {
+      "mean": 0.1401039962656796,
+      "std": 0.005302512907173779,
+      "min": 0.13399961590766907,
+      "max": 0.1498170793056488
+    },
+    "temporal_to_traffic_ratio": {
+      "mean": 0.1544023659080267,
+      "std": 0.010598197456142376,
+      "min": 0.13583442568778992,
+      "max": 0.17257080972194672
+    }
+  },
+  "checkpoints": {
+    "source_checkpoint": "/home/zhaozhiyuan/urbanpg_fewshot_20261129/checkpoints/source_pretrain_seed6666_attempt3/best_model.pth",
+    "target_checkpoint": "/home/zhaozhiyuan/urbanpg_frequency_consistency_ft_20261201/iteration_06_regression_lora/outputs/CAD5_few_shot/seed6666/frequency_consistency_control/best_model.pth",
+    "target_missing_keys": [],
+    "target_unexpected_keys": []
+  },
+  "data_leakage_guard": "Only training indices/windows were instantiated and iterated; validation/test indices were not used."
+}

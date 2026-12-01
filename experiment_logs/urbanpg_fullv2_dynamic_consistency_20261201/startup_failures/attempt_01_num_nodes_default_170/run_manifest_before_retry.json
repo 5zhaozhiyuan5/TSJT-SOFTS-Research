@@ -1,0 +1,60 @@
+{
+  "experiment": "UrbanPG Full-V2 dynamic traffic-pattern consistency",
+  "branch": "experiment/urbanpg-fullv2-dynamic-consistency-20261201",
+  "branch_code_commit": "fd11422045ebc5ed4a2632339056431418c8d1c4",
+  "dataset": "CAD5_few_shot",
+  "target_city": "CA-D5",
+  "seed": 6666,
+  "batch_size": 16,
+  "input_len": 12,
+  "output_len": 12,
+  "epochs_max": 500,
+  "early_stopping_patience": 100,
+  "pretrained_checkpoint": "/home/zhaozhiyuan/urbanpg_fewshot_20261129/checkpoints/source_pretrain_seed6666_attempt3/best_model.pth",
+  "pretrained_checkpoint_sha256": "630a1c3a25648e3cde7c2e457c058cc9f92f266fc18c1b5b326aa2677a8e6fbe3",
+  "diagnostic_target_checkpoint": "/home/zhaozhiyuan/urbanpg_frequency_consistency_ft_20261201/iteration_06_regression_lora/outputs/CAD5_few_shot/seed6666/frequency_consistency_control/best_model.pth",
+  "diagnostic_target_checkpoint_sha256": "d2d14b4d6408348fb2b9207098ba884d9294c33ffce8db9c2f7c035a2a1c7114",
+  "code_bundle_sha256": "77f9ded52a2c1951301243f471a602ebf2ad64c60312390933f208e2e24c1300",
+  "diagnostic": {
+    "uses_training_windows_only": true,
+    "recommended_threshold_quantile": "P95",
+    "status": "complete",
+    "valid_pattern_count": 76297,
+    "sampled_pattern_count": 2048,
+    "sampled_pair_count": 2096128,
+    "recommended_threshold_p95": 0.5558832883834838,
+    "representation_full_view_positive_cosine": 0.9973072689026594,
+    "representation_dynamic_view_positive_cosine": 0.9972143694758415,
+    "node_to_dynamic_ratio": 0.1401039962656796,
+    "completed_at": "2026-12-01T20:36:03+08:00"
+  },
+  "variant": {
+    "name": "fullv2_dynamic_consistency",
+    "frequency_prompt": true,
+    "pattern_consistency": true,
+    "consistency_representation": "dynamic_prompt",
+    "similarity_threshold_source": "train_only_empirical_P95",
+    "independent_rng_streams": true,
+    "ema_personalization": false,
+    "other_adapters": false,
+    "status": "running",
+    "started_at": "2026-12-01T20:39:06+08:00"
+  },
+  "server_downloads_or_installs": false,
+  "pretraining_reused": true,
+  "historical_arms_rerun": false,
+  "paper_ca_d5": {
+    "mae": 12.7,
+    "rmse": 21.07,
+    "mape_percent": 16.41
+  },
+  "success_thresholds": {
+    "mae_max": 12.446,
+    "rmse_max": 20.6486
+  },
+  "server_experiment_root": "/home/zhaozhiyuan/urbanpg_fullv2_dynamic_consistency_20261201",
+  "local_log_root": "D:\\模型日志\\UrbanPG-FullV2-Dynamic-Consistency-20261201",
+  "run_status": "training_running",
+  "results": [],
+  "training_started_at": "2026-12-01T20:39:06+08:00"
+}

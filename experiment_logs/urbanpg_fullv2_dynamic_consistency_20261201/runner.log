@@ -1,0 +1,9 @@
+[DIAGNOSTICS_START] 2026-12-01T20:39:06+08:00
+[DIAGNOSTICS_REUSED] existing train-only report: /home/zhaozhiyuan/urbanpg_fullv2_dynamic_consistency_20261201/diagnostics/CAD5_few_shot/seed6666/fullv2_diagnostic.json
+[DIAGNOSTICS_COMPLETE] 2026-12-01T20:39:06+08:00
+[TRAIN_START] fullv2_dynamic_consistency 2026-12-01T20:39:06+08:00
+[DIAGNOSTICS_START] 2026-12-01T20:44:29+08:00
+[DIAGNOSTICS_REUSED] existing train-only report: /home/zhaozhiyuan/urbanpg_fullv2_dynamic_consistency_20261201/diagnostics/CAD5_few_shot/seed6666/fullv2_diagnostic.json
+[DIAGNOSTICS_COMPLETE] 2026-12-01T20:44:29+08:00
+[TRAIN_START] fullv2_dynamic_consistency 2026-12-01T20:44:29+08:00
+[TRAIN_COMPLETE] fullv2_dynamic_consistency 2026-12-01T20:48:58+08:00
