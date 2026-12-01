@@ -1,0 +1,233 @@
+"""Target-city personalized fine-tuning components for UrbanPG.
+
+The modules in this file are used only during target-city fine-tuning.
+They do not alter the pretrained general backbone or the STCA architecture.
+"""
+import math
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+class FrequencyAwareTemporalPrompt(nn.Module):
+    """A small frequency-conditioned residual for UrbanPG's temporal prompt.
+
+    Input traffic has shape [B, T, N]. The output is aligned with UrbanPG's
+    temporal prompt shape [B, D, N, 1].
+    """
+
+    def __init__(self, input_len, d_model=256, hidden_dim=64, alpha_init=0.05):
+        super().__init__()
+        if input_len < 4:
+            raise ValueError("FrequencyAwareTemporalPrompt requires input_len >= 4.")
+        if not 0.0 <= alpha_init < 0.1:
+            raise ValueError("alpha_init must be in [0, 0.1).")
+
+        self.input_len = int(input_len)
+        self.freq_bins = self.input_len // 2 + 1
+        self.d_model = int(d_model)
+
+        # Soft frequency selection. A positive initialization starts close to
+        # passing most frequency bins instead of hard-dropping information.
+        self.freq_logits = nn.Parameter(torch.full((self.freq_bins,), 1.5))
+
+        feature_dim = 2 * self.freq_bins + 2
+        self.delta_mlp = nn.Sequential(
+            nn.Linear(feature_dim, hidden_dim),
+            nn.GELU(),
+            nn.LayerNorm(hidden_dim),
+            nn.Linear(hidden_dim, self.d_model),
+        )
+        nn.init.normal_(self.delta_mlp[-1].weight, mean=0.0, std=1e-3)
+        nn.init.zeros_(self.delta_mlp[-1].bias)
+
+        self.gate_mlp = nn.Sequential(
+            nn.Linear(2, 16),
+            nn.GELU(),
+            nn.Linear(16, 1),
+        )
+        nn.init.normal_(self.gate_mlp[-1].weight, mean=0.0, std=1e-2)
+        nn.init.constant_(self.gate_mlp[-1].bias, -1.5)
+
+        # Bound the residual scale to (0, 0.1), keeping the original temporal
+        # prompt dominant at the beginning of fine-tuning.
+        ratio = max(min(alpha_init / 0.1, 0.999), 1e-4)
+        alpha_raw_init = math.atanh(ratio)
+        self.alpha_raw = nn.Parameter(torch.tensor(alpha_raw_init, dtype=torch.float32))
+
+    def forward(self, traffic):
+        if traffic.ndim != 3:
+            raise ValueError(
+                "traffic must have shape [B, T, N], got {}".format(tuple(traffic.shape))
+            )
+        if traffic.shape[1] != self.input_len:
+            raise ValueError(
+                "Expected {} history steps, got {}".format(self.input_len, traffic.shape[1])
+            )
+
+        # Remove the local mean so the branch focuses on temporal variation,
+        # not simply the absolute traffic level.
+        centered = traffic - traffic.mean(dim=1, keepdim=True)
+        spectrum = torch.fft.rfft(centered, dim=1, norm="ortho")  # [B, F, N]
+
+        soft_mask = torch.sigmoid(self.freq_logits).view(1, self.freq_bins, 1)
+        filtered_spectrum = spectrum * soft_mask
+
+        # Keep real and imaginary components: amplitude-only features would
+        # discard phase information about when a change occurs.
+        spectral_features = torch.cat(
+            [filtered_spectrum.real, filtered_spectrum.imag], dim=1
+        ).permute(0, 2, 1)  # [B, N, 2F]
+
+        power = spectrum.abs().square()
+        probability = power / (power.sum(dim=1, keepdim=True) + 1e-8)
+        entropy = -(
+            probability * torch.log(probability.clamp_min(1e-8))
+        ).sum(dim=1, keepdim=True)
+        entropy = entropy / math.log(max(self.freq_bins, 2))  # [B, 1, N]
+
+        energy = torch.sqrt(centered.square().mean(dim=1, keepdim=True) + 1e-8)
+        log_energy = torch.log1p(energy)  # [B, 1, N]
+        statistics = torch.cat([entropy, log_energy], dim=1).permute(0, 2, 1)
+        # [B, N, 2]
+
+        features = torch.cat([spectral_features, statistics], dim=-1)
+        delta = self.delta_mlp(features)  # [B, N, D]
+        gate = torch.sigmoid(self.gate_mlp(statistics))  # [B, N, 1]
+        alpha = 0.1 * torch.tanh(self.alpha_raw)
+
+        delta = (alpha * gate * delta).permute(0, 2, 1).unsqueeze(-1)
+        diagnostics = {
+            "freq_entropy": entropy.mean().detach(),
+            "freq_energy": energy.mean().detach(),
+            "freq_gate": gate.mean().detach(),
+            "freq_delta_norm": delta.detach().square().mean().sqrt(),
+            "freq_alpha": alpha.detach(),
+            "freq_mask_mean": soft_mask.mean().detach(),
+        }
+        return delta, diagnostics
+
+
+def make_weak_traffic_view(x, noise_std=0.02, scale_std=0.01):
+    """Create a weak view by perturbing traffic only; time features stay intact.
+
+    x is [B, T, N, C], with traffic in channel 0 and calendar features in
+    channels 1 and 2.
+    """
+    if x.ndim != 4 or x.shape[-1] < 1:
+        raise ValueError("x must have shape [B, T, N, C].")
+    if noise_std < 0 or scale_std < 0:
+        raise ValueError("noise_std and scale_std must be non-negative.")
+
+    view = x.clone()
+    traffic = x[..., 0]
+    local_std = traffic.std(dim=1, keepdim=True, unbiased=False).clamp_min(0.05)
+    noise = torch.randn_like(traffic) * local_std * noise_std
+    scale = 1.0 + torch.randn(
+        traffic.shape[0], 1, traffic.shape[2],
+        device=traffic.device, dtype=traffic.dtype
+    ) * scale_std
+    view[..., 0] = traffic * scale + noise
+    return view
+
+
+def traffic_pattern_aware_consistency_loss(
+    context,
+    context_view,
+    traffic,
+    max_nodes=16,
+    similarity_threshold=0.85,
+    temperature=0.2,
+    nce_weight=0.1,
+):
+    """Consistency + pattern-filtered cross-view InfoNCE.
+
+    Args:
+        context/context_view: [B, D, N, 1], prompt-conditioned features entering
+            the unchanged STCA module.
+        traffic: original target traffic, [B, T, N].
+        max_nodes: cap the number of sampled nodes per batch to bound the
+            pairwise similarity matrix.
+        similarity_threshold: pairs with similar first-difference shapes are
+            not treated as negatives.
+    """
+    if context.ndim != 4 or context_view.shape != context.shape:
+        raise ValueError("context and context_view must share [B, D, N, 1] shape.")
+    if traffic.ndim != 3:
+        raise ValueError("traffic must have shape [B, T, N].")
+    if context.shape[0] != traffic.shape[0] or context.shape[2] != traffic.shape[2]:
+        raise ValueError("context and traffic batch/node dimensions do not match.")
+    if temperature <= 0:
+        raise ValueError("temperature must be positive.")
+
+    batch_size, d_model, num_nodes, _ = context.shape
+    sampled_nodes = min(max(int(max_nodes), 1), num_nodes)
+    if sampled_nodes < num_nodes:
+        node_indices = torch.randperm(num_nodes, device=context.device)[:sampled_nodes]
+    else:
+        node_indices = torch.arange(num_nodes, device=context.device)
+
+    z1 = context.squeeze(-1).permute(0, 2, 1)[:, node_indices, :]
+    z2 = context_view.squeeze(-1).permute(0, 2, 1)[:, node_indices, :]
+    z1 = F.normalize(z1.reshape(-1, d_model), dim=-1, eps=1e-8)
+    z2 = F.normalize(z2.reshape(-1, d_model), dim=-1, eps=1e-8)
+
+    # Use first differences rather than raw level to compare traffic shapes.
+    selected_traffic = traffic[:, :, node_indices].permute(0, 2, 1)
+    differences = selected_traffic[..., 1:] - selected_traffic[..., :-1]
+    differences = differences - differences.mean(dim=-1, keepdim=True)
+    pattern_norm = differences.norm(dim=-1, keepdim=True)
+    valid_pattern = pattern_norm.squeeze(-1) > 1e-6
+    pattern = F.normalize(differences, dim=-1, eps=1e-8).reshape(
+        -1, max(traffic.shape[1] - 1, 1)
+    )
+    valid_pattern = valid_pattern.reshape(-1)
+
+    count = z1.shape[0]
+    positive_cosine = (z1 * z2).sum(dim=-1).clamp(-1.0, 1.0)
+    positive_loss = (1.0 - positive_cosine).mean()
+
+    if count <= 1:
+        nce_loss = context.new_zeros(())
+        negative_ratio = context.new_zeros(())
+        valid_anchor_ratio = context.new_zeros(())
+    else:
+        pattern_similarity = torch.matmul(pattern, pattern.transpose(0, 1))
+        negative_mask = pattern_similarity < similarity_threshold
+        negative_mask = negative_mask & valid_pattern[:, None] & valid_pattern[None, :]
+        negative_mask.fill_diagonal_(False)
+
+        valid_rows = negative_mask.any(dim=1)
+        negative_ratio = negative_mask.float().sum() / float(count * (count - 1))
+        valid_anchor_ratio = valid_rows.float().mean()
+
+        if valid_rows.any():
+            identity = torch.eye(count, device=context.device, dtype=torch.bool)
+            allowed = negative_mask | identity
+            labels = torch.arange(count, device=context.device)
+
+            logits_12 = torch.matmul(z1, z2.transpose(0, 1)) / temperature
+            logits_12 = logits_12.masked_fill(~allowed, -1e4)
+            loss_12 = F.cross_entropy(logits_12[valid_rows], labels[valid_rows])
+
+            logits_21 = torch.matmul(z2, z1.transpose(0, 1)) / temperature
+            logits_21 = logits_21.masked_fill(~allowed.transpose(0, 1), -1e4)
+            loss_21 = F.cross_entropy(logits_21[valid_rows], labels[valid_rows])
+            nce_loss = 0.5 * (loss_12 + loss_21)
+        else:
+            # If the batch contains no reliable dissimilar-pattern negatives,
+            # retain the positive consistency term instead of inventing
+            # potentially false negatives.
+            nce_loss = context.new_zeros(())
+
+    total_loss = positive_loss + float(nce_weight) * nce_loss
+    diagnostics = {
+        "cons_positive": positive_loss.detach(),
+        "cons_nce": nce_loss.detach(),
+        "cons_positive_cosine": positive_cosine.mean().detach(),
+        "cons_negative_ratio": negative_ratio.detach(),
+        "cons_valid_anchor_ratio": valid_anchor_ratio.detach(),
+        "cons_instances": context.new_tensor(float(count)).detach(),
+    }
+    return total_loss, diagnostics
