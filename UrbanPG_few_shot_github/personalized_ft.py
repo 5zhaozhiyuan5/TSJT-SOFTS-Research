@@ -39,7 +39,7 @@ class FrequencyAwareTemporalPrompt(nn.Module):
             nn.LayerNorm(hidden_dim),
             nn.Linear(hidden_dim, self.d_model),
         )
-        nn.init.normal_(self.delta_mlp[-1].weight, mean=0.0, std=1e-3)
+        nn.init.normal_(self.delta_mlp[-1].weight, mean=0.0, std=1e-2)
         nn.init.zeros_(self.delta_mlp[-1].bias)
 
         self.gate_mlp = nn.Sequential(
