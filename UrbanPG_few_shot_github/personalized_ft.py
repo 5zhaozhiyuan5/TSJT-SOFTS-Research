@@ -192,15 +192,38 @@ def traffic_pattern_aware_consistency_loss(
         nce_loss = context.new_zeros(())
         negative_ratio = context.new_zeros(())
         valid_anchor_ratio = context.new_zeros(())
+        pattern_similarity_mean = context.new_zeros(())
+        negative_similarity_mean = context.new_zeros(())
+        excluded_pair_ratio = context.new_zeros(())
+        mean_negative_count = context.new_zeros(())
+        valid_pair_count = context.new_zeros(())
     else:
         pattern_similarity = torch.matmul(pattern, pattern.transpose(0, 1))
         negative_mask = pattern_similarity < similarity_threshold
         negative_mask = negative_mask & valid_pattern[:, None] & valid_pattern[None, :]
         negative_mask.fill_diagonal_(False)
 
+        valid_pair_mask = valid_pattern[:, None] & valid_pattern[None, :]
+        valid_pair_mask.fill_diagonal_(False)
+        valid_pair_count = valid_pair_mask.float().sum()
+        if valid_pair_mask.any():
+            pattern_similarity_mean = pattern_similarity[valid_pair_mask].mean()
+            excluded_pair_ratio = (
+                (valid_pair_mask & (pattern_similarity >= similarity_threshold))
+                .float().sum() / valid_pair_count.clamp_min(1.0)
+            )
+        else:
+            pattern_similarity_mean = context.new_zeros(())
+            excluded_pair_ratio = context.new_zeros(())
+        if negative_mask.any():
+            negative_similarity_mean = pattern_similarity[negative_mask].mean()
+        else:
+            negative_similarity_mean = context.new_zeros(())
+
         valid_rows = negative_mask.any(dim=1)
         negative_ratio = negative_mask.float().sum() / float(count * (count - 1))
         valid_anchor_ratio = valid_rows.float().mean()
+        mean_negative_count = negative_mask.float().sum(dim=1).mean()
 
         if valid_rows.any():
             identity = torch.eye(count, device=context.device, dtype=torch.bool)
@@ -228,6 +251,11 @@ def traffic_pattern_aware_consistency_loss(
         "cons_positive_cosine": positive_cosine.mean().detach(),
         "cons_negative_ratio": negative_ratio.detach(),
         "cons_valid_anchor_ratio": valid_anchor_ratio.detach(),
+        "cons_pattern_similarity_mean": pattern_similarity_mean.detach(),
+        "cons_negative_similarity_mean": negative_similarity_mean.detach(),
+        "cons_excluded_pair_ratio": excluded_pair_ratio.detach(),
+        "cons_mean_negative_count": mean_negative_count.detach(),
+        "cons_valid_pair_count": valid_pair_count.detach(),
         "cons_instances": context.new_tensor(float(count)).detach(),
     }
     return total_loss, diagnostics
