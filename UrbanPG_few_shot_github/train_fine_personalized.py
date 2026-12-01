@@ -1,0 +1,937 @@
+"""UrbanPG personalized target-city fine-tuning with diagnostic-rich logging.
+
+The original train_fine.py is intentionally left unchanged. This entry point
+selects checkpoints using validation MAE only and evaluates the test split once
+after training, avoiding test-set leakage during model selection.
+"""
+import argparse
+import csv
+import json
+import logging
+import math
+import os
+import random
+import sys
+import time
+from collections import defaultdict
+from datetime import datetime
+
+import numpy as np
+import torch
+import pandas as pd
+
+import util
+from model_pre import UrbanPG as PretrainUrbanPG
+from model_fine_adapt import UrbanPGPersonalizedFT
+from personalized_ft import (
+    make_weak_traffic_view,
+    traffic_pattern_aware_consistency_loss,
+)
+from ranger21 import Ranger
+
+
+def parse_args():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--device", type=str, default="cuda:0")
+    parser.add_argument("--data", type=str, default="CAD5_few_shot")
+    parser.add_argument("--input_dim", type=int, default=3)
+    parser.add_argument("--channels", type=int, default=256)
+    parser.add_argument("--num_nodes", type=int, default=170)
+    parser.add_argument("--input_len", type=int, default=12)
+    parser.add_argument("--output_len", type=int, default=12)
+    parser.add_argument("--batch_size", type=int, default=64)
+    parser.add_argument("--learning_rate", type=float, default=0.001)
+    parser.add_argument("--weight_decay", type=float, default=0.0001)
+    parser.add_argument("--epochs", type=int, default=500)
+    parser.add_argument("--es_patience", type=int, default=100)
+    parser.add_argument("--grad_clip", type=float, default=5.0)
+    parser.add_argument("--seed", type=int, default=6666)
+    parser.add_argument(
+        "--pretrained_weights_path",
+        type=str,
+        default="./logs/2025-07-09-15:55:06-pre_train/best_model.pth",
+    )
+    parser.add_argument("--save_dir", type=str, default=None)
+
+    # Both proposed methods are enabled by default; each can be ablated alone.
+    parser.add_argument("--no_freq_prompt", action="store_true")
+    parser.add_argument("--no_consistency", action="store_true")
+    parser.add_argument("--lambda_cons", type=float, default=0.05)
+    parser.add_argument("--freq_hidden_dim", type=int, default=64)
+    parser.add_argument("--freq_alpha_init", type=float, default=0.05)
+
+    parser.add_argument("--max_cons_nodes", type=int, default=16)
+    parser.add_argument("--similarity_threshold", type=float, default=0.85)
+    parser.add_argument("--temperature", type=float, default=0.2)
+    parser.add_argument("--nce_weight", type=float, default=0.1)
+    parser.add_argument("--noise_std", type=float, default=0.02)
+    parser.add_argument("--scale_std", type=float, default=0.01)
+
+    parser.add_argument(
+        "--log_interval",
+        type=int,
+        default=10,
+        help="Print and persist a detailed batch record every N batches.",
+    )
+    parser.add_argument(
+        "--log_first_n_batches",
+        type=int,
+        default=3,
+        help="Always log the first N batches of each epoch.",
+    )
+    parser.add_argument("--num_workers", type=int, default=4)
+    parser.add_argument("--print_model", action="store_true")
+    return parser.parse_args()
+
+
+def set_seed(seed):
+    random.seed(seed)
+    os.environ["PYTHONHASHSEED"] = str(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed(seed)
+        torch.cuda.manual_seed_all(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+
+
+def make_logger(run_dir):
+    os.makedirs(run_dir, exist_ok=True)
+    logger = logging.getLogger("urbanpg_personalized")
+    logger.setLevel(logging.INFO)
+    logger.handlers.clear()
+    formatter = logging.Formatter(
+        "%(asctime)s | %(levelname)s | %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
+    file_handler = logging.FileHandler(
+        os.path.join(run_dir, "run.log"), encoding="utf-8"
+    )
+    file_handler.setFormatter(formatter)
+    stream_handler = logging.StreamHandler(sys.stdout)
+    stream_handler.setFormatter(formatter)
+    logger.addHandler(file_handler)
+    logger.addHandler(stream_handler)
+    return logger
+
+
+def scalar(value):
+    if torch.is_tensor(value):
+        return float(value.detach().float().cpu().item())
+    if isinstance(value, (np.floating, np.integer)):
+        return float(value)
+    return float(value)
+
+
+def finite_tensor(tensor):
+    return bool(torch.isfinite(tensor.detach()).all().item())
+
+
+def parameter_groups(model):
+    groups = {
+        "target_node_embedding": [],
+        "target_time_embedding": [],
+        "frequency_prompt": [],
+        "other_trainable": [],
+    }
+    for name, param in model.named_parameters():
+        if not param.requires_grad:
+            continue
+        if name.startswith("node_emb"):
+            groups["target_node_embedding"].append((name, param))
+        elif name.startswith("t_emb"):
+            groups["target_time_embedding"].append((name, param))
+        elif name.startswith("freq_prompt"):
+            groups["frequency_prompt"].append((name, param))
+        else:
+            groups["other_trainable"].append((name, param))
+    return groups
+
+
+def parameter_snapshot(groups):
+    return {
+        group_name: {
+            name: param.detach().float().clone()
+            for name, param in params
+        }
+        for group_name, params in groups.items()
+    }
+
+
+def parameter_delta(groups, before):
+    result = {}
+    for group_name, params in groups.items():
+        squared_delta = 0.0
+        squared_before = 0.0
+        changed = 0
+        count = 0
+        for name, param in params:
+            old = before[group_name][name]
+            current = param.detach().float()
+            delta = current - old
+            squared_delta += float(delta.square().sum().item())
+            squared_before += float(old.square().sum().item())
+            changed += int(torch.count_nonzero(delta).item() > 0)
+            count += 1
+        delta_norm = math.sqrt(squared_delta)
+        before_norm = math.sqrt(squared_before)
+        result[group_name + "_delta_norm"] = delta_norm
+        result[group_name + "_relative_delta"] = delta_norm / (before_norm + 1e-12)
+        result[group_name + "_tensors_changed"] = changed
+        result[group_name + "_tensor_count"] = count
+    return result
+
+
+def gradient_diagnostics(groups):
+    result = {}
+    all_squared = 0.0
+    all_params = 0
+    all_missing = 0
+    all_nonfinite = 0
+    for group_name, params in groups.items():
+        squared = 0.0
+        present = 0
+        missing = 0
+        zero = 0
+        nonfinite = 0
+        for _, param in params:
+            all_params += 1
+            if param.grad is None:
+                missing += 1
+                all_missing += 1
+                continue
+            grad = param.grad.detach()
+            present += 1
+            if not finite_tensor(grad):
+                nonfinite += 1
+                all_nonfinite += 1
+                continue
+            norm_sq = float(grad.float().square().sum().item())
+            squared += norm_sq
+            all_squared += norm_sq
+            if norm_sq == 0.0:
+                zero += 1
+        result[group_name + "_grad_norm"] = math.sqrt(squared)
+        result[group_name + "_grad_tensors"] = present
+        result[group_name + "_grad_missing"] = missing
+        result[group_name + "_grad_zero"] = zero
+        result[group_name + "_grad_nonfinite"] = nonfinite
+    result["all_trainable_grad_norm"] = math.sqrt(all_squared)
+    result["all_trainable_tensors"] = all_params
+    result["all_trainable_grad_missing"] = all_missing
+    result["all_trainable_grad_nonfinite"] = all_nonfinite
+    return result
+
+
+def add_numeric(target, source):
+    for key, value in source.items():
+        if torch.is_tensor(value):
+            target[key].append(scalar(value))
+        elif isinstance(value, (int, float, np.integer, np.floating)):
+            target[key].append(float(value))
+
+
+def mean_dict(values):
+    return {key: float(np.mean(items)) for key, items in values.items() if items}
+
+
+def gpu_memory_mb(device):
+    if device.type != "cuda":
+        return 0.0, 0.0
+    return (
+        torch.cuda.memory_allocated(device) / (1024.0 ** 2),
+        torch.cuda.max_memory_allocated(device) / (1024.0 ** 2),
+    )
+
+
+def safe_json_dump(path, payload):
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(payload, handle, ensure_ascii=False, indent=2, default=str)
+
+
+def load_pretrained(pre_model, checkpoint_path, device, logger):
+    if not os.path.isfile(checkpoint_path):
+        raise FileNotFoundError(
+            "Pretrained checkpoint not found: {}".format(checkpoint_path)
+        )
+    checkpoint = torch.load(
+        checkpoint_path, map_location=device, weights_only=True
+    )
+    if isinstance(checkpoint, dict):
+        for key in ("state_dict", "model_state_dict", "model"):
+            if key in checkpoint and isinstance(checkpoint[key], dict):
+                checkpoint = checkpoint[key]
+                break
+    if not isinstance(checkpoint, dict):
+        raise TypeError("Pretrained checkpoint must contain a state dict.")
+    incompatible = pre_model.load_state_dict(checkpoint, strict=False)
+    loaded = len(checkpoint) - len(incompatible.unexpected_keys)
+    logger.info(
+        "[CHECKPOINT] path=%s | checkpoint_keys=%d | loaded_estimate=%d | "
+        "missing_keys=%d | unexpected_keys=%d",
+        checkpoint_path,
+        len(checkpoint),
+        loaded,
+        len(incompatible.missing_keys),
+        len(incompatible.unexpected_keys),
+    )
+    if incompatible.missing_keys:
+        logger.info(
+            "[CHECKPOINT_MISSING_KEYS] %s",
+            incompatible.missing_keys[:30],
+        )
+    if incompatible.unexpected_keys:
+        logger.info(
+            "[CHECKPOINT_UNEXPECTED_KEYS] %s",
+            incompatible.unexpected_keys[:30],
+        )
+    if loaded <= 0:
+        raise RuntimeError("No pretrained parameters were loaded; aborting.")
+    return incompatible
+
+
+def build_model(args, device, logger):
+    pre_model = PretrainUrbanPG(
+        device,
+        args.input_dim,
+        args.channels,
+        args.input_len,
+        args.output_len,
+    ).to(device)
+    load_pretrained(
+        pre_model, args.pretrained_weights_path, device, logger
+    )
+    for param in pre_model.parameters():
+        param.requires_grad = False
+
+    model = UrbanPGPersonalizedFT(
+        device=device,
+        input_dim=args.input_dim,
+        d_model=args.channels,
+        num_nodes=args.num_nodes,
+        input_len=args.input_len,
+        output_len=args.output_len,
+        dropout=0.1,
+        model_p=pre_model,
+        use_freq_prompt=not args.no_freq_prompt,
+        freq_hidden_dim=args.freq_hidden_dim,
+        freq_alpha_init=args.freq_alpha_init,
+    ).to(device)
+
+    # The pretrained general backbone remains frozen. Target node/time prompts
+    # and the newly added frequency prompt are the only trainable components.
+    for module_name in ("conv", "st_module", "regression_layer"):
+        module = getattr(model, module_name)
+        for param in module.parameters():
+            param.requires_grad = False
+
+    groups = parameter_groups(model)
+    trainable = [param for param in model.parameters() if param.requires_grad]
+    if not trainable:
+        raise RuntimeError("No trainable parameters found.")
+    logger.info(
+        "[MODEL] total_params=%d | trainable_params=%d | "
+        "freq_prompt=%s | consistency=%s",
+        sum(param.numel() for param in model.parameters()),
+        sum(param.numel() for param in trainable),
+        not args.no_freq_prompt,
+        not args.no_consistency,
+    )
+    for group_name, params in groups.items():
+        logger.info(
+            "[TRAINABLE_GROUP] %s | tensors=%d | params=%d",
+            group_name,
+            len(params),
+            sum(param.numel() for _, param in params),
+        )
+    logger.info(
+        "[FROZEN_CHECK] conv=%s | st_module=%s | regression_layer=%s",
+        all(not p.requires_grad for p in model.conv.parameters()),
+        all(not p.requires_grad for p in model.st_module.parameters()),
+        all(not p.requires_grad for p in model.regression_layer.parameters()),
+    )
+    if args.print_model:
+        logger.info("[MODEL_STRUCTURE]\n%s", model)
+    return pre_model, model, groups, trainable
+
+
+def maybe_prepare_data_name(args):
+    original_name = args.data
+    if args.data == "CAD5_few_shot":
+        args.data = "./data/CAD5_few_shot"
+        args.num_nodes = 211
+    elif args.data == "CAD3_few_shot":
+        args.data = "./data/CAD3_few_shot"
+        args.num_nodes = 480
+    return original_name
+
+
+def batch_data_summary(train_loader, valid_loader, test_loader, scaler, args, logger):
+    logger.info(
+        "[DATA_SPLIT] train_windows=%d | valid_windows=%d | test_windows=%d",
+        len(train_loader.dataset),
+        len(valid_loader.dataset),
+        len(test_loader.dataset),
+    )
+    logger.info(
+        "[DATA_CONFIG] data=%s | nodes=%d | input_len=%d | output_len=%d | "
+        "batch_size=%d | input_dim=%d",
+        args.data,
+        args.num_nodes,
+        args.input_len,
+        args.output_len,
+        args.batch_size,
+        args.input_dim,
+    )
+    logger.info(
+        "[SCALER] mean=%s | std=%s",
+        getattr(scaler, "mean", "unknown"),
+        getattr(scaler, "std", "unknown"),
+    )
+    first = next(iter(train_loader))
+    x, y = first
+    logger.info(
+        "[BATCH_SHAPE] x=%s | y=%s | x_dtype=%s | y_dtype=%s",
+        tuple(x.shape),
+        tuple(y.shape),
+        x.dtype,
+        y.dtype,
+    )
+    logger.info(
+        "[TRAFFIC_STATS] min=%.6f | max=%.6f | mean=%.6f | std=%.6f | "
+        "nan=%d | inf=%d",
+        scalar(x[..., 0].min()),
+        scalar(x[..., 0].max()),
+        scalar(x[..., 0].mean()),
+        scalar(x[..., 0].std(unbiased=False)),
+        int(torch.isnan(x).sum().item()),
+        int(torch.isinf(x).sum().item()),
+    )
+    if x.shape[-1] >= 3:
+        logger.info(
+            "[CALENDAR_STATS] tod_min=%.6f | tod_max=%.6f | "
+            "dow_min=%.6f | dow_max=%.6f",
+            scalar(x[..., 1].min()),
+            scalar(x[..., 1].max()),
+            scalar(x[..., 2].min()),
+            scalar(x[..., 2].max()),
+        )
+    if y.shape[1] != args.output_len or y.shape[2] != args.num_nodes:
+        raise ValueError(
+            "Label shape mismatch: y={}, expected horizon={}, nodes={}".format(
+                tuple(y.shape), args.output_len, args.num_nodes
+            )
+        )
+
+
+def train_one_epoch(
+    model,
+    train_loader,
+    scaler,
+    optimizer,
+    groups,
+    device,
+    args,
+    epoch,
+    logger,
+    batch_jsonl_path,
+):
+    model.train()
+    batch_records = []
+    diagnostic_values = defaultdict(list)
+    total_samples = 0
+    total_supervised = 0.0
+    total_consistency = 0.0
+    total_loss = 0.0
+    start_time = time.time()
+
+    if device.type == "cuda":
+        torch.cuda.reset_peak_memory_stats(device)
+
+    with open(batch_jsonl_path, "a", encoding="utf-8") as batch_log:
+        for batch_index, (x, y) in enumerate(train_loader):
+            x = x.to(device, non_blocking=True)
+            y = y.to(device, non_blocking=True)
+            optimizer.zero_grad(set_to_none=True)
+
+            prediction, auxiliary = model(
+                x, training=True, return_aux=True
+            )
+            real = y
+            prediction_real = scaler.inverse_transform(prediction)
+            real_values = scaler.inverse_transform(real)
+            supervised_loss = util.MAE_torch(
+                prediction_real, real_values, 0.0
+            )
+
+            consistency_loss = prediction.new_zeros(())
+            consistency_diag = {}
+            if not args.no_consistency:
+                view = make_weak_traffic_view(
+                    x,
+                    noise_std=args.noise_std,
+                    scale_std=args.scale_std,
+                )
+                context_view = model.get_prompt_context(
+                    view,
+                    node_emb_override=auxiliary["node_emb_used"],
+                )
+                consistency_loss, consistency_diag = (
+                    traffic_pattern_aware_consistency_loss(
+                        auxiliary["prompt_context"],
+                        context_view,
+                        x[..., 0],
+                        max_nodes=args.max_cons_nodes,
+                        similarity_threshold=args.similarity_threshold,
+                        temperature=args.temperature,
+                        nce_weight=args.nce_weight,
+                    )
+                )
+
+            total_batch_loss = supervised_loss + args.lambda_cons * consistency_loss
+            if not finite_tensor(total_batch_loss):
+                raise FloatingPointError(
+                    "Non-finite loss at epoch={}, batch={}".format(
+                        epoch, batch_index
+                    )
+                )
+            total_batch_loss.backward()
+
+            grad_diag = gradient_diagnostics(groups)
+            if grad_diag["all_trainable_grad_nonfinite"] > 0:
+                raise FloatingPointError(
+                    "Non-finite gradient at epoch={}, batch={}".format(
+                        epoch, batch_index
+                    )
+                )
+            if args.grad_clip > 0:
+                torch.nn.utils.clip_grad_norm_(
+                    [p for p in model.parameters() if p.requires_grad],
+                    args.grad_clip,
+                )
+            optimizer.step()
+
+            batch_size = int(x.shape[0])
+            total_samples += batch_size
+            total_supervised += scalar(supervised_loss) * batch_size
+            total_consistency += scalar(consistency_loss) * batch_size
+            total_loss += scalar(total_batch_loss) * batch_size
+
+            batch_record = {
+                "epoch": epoch,
+                "batch": batch_index,
+                "batch_size": batch_size,
+                "supervised_loss": scalar(supervised_loss),
+                "consistency_loss": scalar(consistency_loss),
+                "total_loss": scalar(total_batch_loss),
+                "learning_rate": float(optimizer.param_groups[0]["lr"]),
+                "traffic_input_mean": scalar(x[..., 0].mean()),
+                "traffic_input_std": scalar(x[..., 0].std(unbiased=False)),
+            }
+            add_numeric(diagnostic_values, grad_diag)
+            add_numeric(diagnostic_values, consistency_diag)
+
+            freq_diag = auxiliary.get("freq_diagnostics")
+            if freq_diag is not None:
+                add_numeric(diagnostic_values, freq_diag)
+                batch_record.update(
+                    {key: scalar(value) for key, value in freq_diag.items()}
+                )
+            batch_record.update(
+                {key: scalar(value) for key, value in consistency_diag.items()}
+            )
+            batch_record.update(grad_diag)
+            batch_records.append(batch_record)
+
+            should_log = (
+                batch_index < args.log_first_n_batches
+                or (batch_index + 1) % max(args.log_interval, 1) == 0
+                or batch_index + 1 == len(train_loader)
+            )
+            if should_log:
+                allocated, peak = gpu_memory_mb(device)
+                logger.info(
+                    "[BATCH] epoch=%d batch=%d/%d | sup=%.6f cons=%.6f "
+                    "total=%.6f | grad(node/time/freq)=%.3e/%.3e/%.3e "
+                    "| cons_cos=%.4f neg_ratio=%.4f valid_anchor=%.4f "
+                    "| freq_gate=%.4f freq_delta=%.3e | gpu=%.1f/%.1fMB",
+                    epoch,
+                    batch_index + 1,
+                    len(train_loader),
+                    scalar(supervised_loss),
+                    scalar(consistency_loss),
+                    scalar(total_batch_loss),
+                    grad_diag.get("target_node_embedding_grad_norm", 0.0),
+                    grad_diag.get("target_time_embedding_grad_norm", 0.0),
+                    grad_diag.get("frequency_prompt_grad_norm", 0.0),
+                    scalar(consistency_diag.get("cons_positive_cosine", 0.0)),
+                    scalar(consistency_diag.get("cons_negative_ratio", 0.0)),
+                    scalar(consistency_diag.get("cons_valid_anchor_ratio", 0.0)),
+                    scalar(freq_diag.get("freq_gate", 0.0)) if freq_diag else 0.0,
+                    scalar(freq_diag.get("freq_delta_norm", 0.0)) if freq_diag else 0.0,
+                    allocated,
+                    peak,
+                )
+            if should_log:
+                batch_log.write(json.dumps(batch_record, ensure_ascii=False) + "\n")
+                batch_log.flush()
+
+    elapsed = time.time() - start_time
+    epoch_result = {
+        "train_loss": total_loss / max(total_samples, 1),
+        "train_supervised_loss": total_supervised / max(total_samples, 1),
+        "train_consistency_loss": total_consistency / max(total_samples, 1),
+        "train_samples_seen": total_samples,
+        "train_seconds": elapsed,
+        "train_batches": len(train_loader),
+    }
+    epoch_result.update(mean_dict(diagnostic_values))
+    allocated, peak = gpu_memory_mb(device)
+    epoch_result["gpu_allocated_mb"] = allocated
+    epoch_result["gpu_peak_mb"] = peak
+    return epoch_result, batch_records
+
+
+@torch.no_grad()
+def evaluate(model, loader, scaler, device, args, split_name, logger):
+    model.eval()
+    predictions = []
+    labels = []
+    batch_losses = []
+    start_time = time.time()
+
+    for x, y in loader:
+        x = x.to(device, non_blocking=True)
+        y = y.to(device, non_blocking=True)
+        output = model(x, training=False)
+        pred_real = scaler.inverse_transform(output)
+        real_values = scaler.inverse_transform(y)
+        batch_losses.append(
+            scalar(util.MAE_torch(pred_real, real_values, 0.0))
+        )
+        predictions.append(pred_real.detach().cpu())
+        labels.append(real_values.detach().cpu())
+
+    if not predictions:
+        raise RuntimeError("{} loader is empty.".format(split_name))
+    prediction = torch.cat(predictions, dim=0)
+    real = torch.cat(labels, dim=0)
+    overall = util.metric(prediction, real)
+    result = {
+        split_name + "_mae": float(overall[0]),
+        split_name + "_mape": float(overall[1]),
+        split_name + "_rmse": float(overall[2]),
+        split_name + "_wmape": float(overall[3]),
+        split_name + "_loss": float(np.mean(batch_losses)),
+        split_name + "_seconds": time.time() - start_time,
+        split_name + "_samples": int(prediction.shape[0]),
+    }
+    horizon_records = []
+    for horizon_index in range(prediction.shape[1]):
+        metrics = util.metric(
+            prediction[:, horizon_index],
+            real[:, horizon_index],
+        )
+        horizon_records.append({
+            "split": split_name,
+            "horizon": horizon_index + 1,
+            "mae": float(metrics[0]),
+            "mape": float(metrics[1]),
+            "rmse": float(metrics[2]),
+            "wmape": float(metrics[3]),
+        })
+    logger.info(
+        "[%s] MAE=%.6f | RMSE=%.6f | MAPE=%.6f | WMAPE=%.6f | "
+        "samples=%d | seconds=%.2f",
+        split_name.upper(),
+        result[split_name + "_mae"],
+        result[split_name + "_rmse"],
+        result[split_name + "_mape"],
+        result[split_name + "_wmape"],
+        result[split_name + "_samples"],
+        result[split_name + "_seconds"],
+    )
+    for record in horizon_records:
+        logger.info(
+            "[%s_HORIZON] h=%02d | MAE=%.6f | RMSE=%.6f | "
+            "MAPE=%.6f | WMAPE=%.6f",
+            split_name.upper(),
+            record["horizon"],
+            record["mae"],
+            record["rmse"],
+            record["mape"],
+            record["wmape"],
+        )
+    return result, horizon_records
+
+
+def main():
+    args = parse_args()
+    original_data_name = maybe_prepare_data_name(args)
+    if args.input_len < 4:
+        raise ValueError("input_len must be >= 4 for frequency decomposition.")
+    if args.lambda_cons < 0:
+        raise ValueError("lambda_cons must be non-negative.")
+
+    timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    run_name = (
+        "urbanpg_personalized_{}_seed{}_{}".format(
+            original_data_name,
+            args.seed,
+            timestamp,
+        )
+    )
+    run_dir = args.save_dir or os.path.join("./logs", run_name)
+    os.makedirs(run_dir, exist_ok=True)
+    logger = make_logger(run_dir)
+
+    set_seed(args.seed)
+    device = torch.device(
+        args.device if args.device != "cuda:0" or torch.cuda.is_available()
+        else "cpu"
+    )
+    if device.type == "cuda":
+        torch.cuda.set_device(device)
+        torch.cuda.empty_cache()
+
+    config = vars(args).copy()
+    config.update({
+        "resolved_data_dir": args.data,
+        "original_data_name": original_data_name,
+        "run_dir": run_dir,
+        "device_resolved": str(device),
+        "freq_prompt_enabled": not args.no_freq_prompt,
+        "consistency_enabled": not args.no_consistency,
+    })
+    safe_json_dump(os.path.join(run_dir, "config.json"), config)
+    logger.info("[START] run_dir=%s", run_dir)
+    logger.info("[CONFIG] %s", json.dumps(config, ensure_ascii=False))
+    logger.info(
+        "[ENV] python=%s | torch=%s | numpy=%s | cuda_available=%s | "
+        "cuda_version=%s | device=%s",
+        sys.version.replace("\n", " "),
+        torch.__version__,
+        np.__version__,
+        torch.cuda.is_available(),
+        torch.version.cuda,
+        device,
+    )
+    if device.type == "cuda":
+        logger.info(
+            "[GPU] name=%s | total_memory=%.2fGB | capability=%s",
+            torch.cuda.get_device_name(device),
+            torch.cuda.get_device_properties(device).total_memory / (1024.0 ** 3),
+            torch.cuda.get_device_capability(device),
+        )
+
+    train_loader, valid_loader, test_loader, scaler = (
+        util.load_data_with_dataloader(
+            args.data,
+            args.batch_size,
+            args.input_len,
+            args.output_len,
+            args.batch_size,
+            args.batch_size,
+        )
+    )
+    batch_data_summary(
+        train_loader, valid_loader, test_loader, scaler, args, logger
+    )
+
+    pre_model, model, groups, trainable_params = build_model(
+        args, device, logger
+    )
+    optimizer = Ranger(
+        trainable_params,
+        lr=args.learning_rate,
+        weight_decay=args.weight_decay,
+    )
+    logger.info(
+        "[OPTIMIZER] Ranger | lr=%g | weight_decay=%g | grad_clip=%g",
+        args.learning_rate,
+        args.weight_decay,
+        args.grad_clip,
+    )
+    logger.info(
+        "[CONSISTENCY_CONFIG] enabled=%s | lambda=%g | max_nodes=%d | "
+        "similarity_threshold=%g | temperature=%g | nce_weight=%g | "
+        "noise_std=%g | scale_std=%g",
+        not args.no_consistency,
+        args.lambda_cons,
+        args.max_cons_nodes,
+        args.similarity_threshold,
+        args.temperature,
+        args.nce_weight,
+        args.noise_std,
+        args.scale_std,
+    )
+    logger.info(
+        "[FREQUENCY_CONFIG] enabled=%s | hidden_dim=%d | alpha_init=%g",
+        not args.no_freq_prompt,
+        args.freq_hidden_dim,
+        args.freq_alpha_init,
+    )
+
+    batch_jsonl_path = os.path.join(run_dir, "batch_metrics.jsonl")
+    epoch_records = []
+    gradient_records = []
+    parameter_records = []
+    best_valid_mae = float("inf")
+    best_epoch = -1
+    epochs_without_improvement = 0
+    training_start = time.time()
+
+    for epoch in range(1, args.epochs + 1):
+        before = parameter_snapshot(groups)
+        train_result, batch_records = train_one_epoch(
+            model,
+            train_loader,
+            scaler,
+            optimizer,
+            groups,
+            device,
+            args,
+            epoch,
+            logger,
+            batch_jsonl_path,
+        )
+        valid_result, valid_horizons = evaluate(
+            model, valid_loader, scaler, device, args, "valid", logger
+        )
+
+        epoch_record = {
+            "epoch": epoch,
+            "learning_rate": float(optimizer.param_groups[0]["lr"]),
+        }
+        epoch_record.update(train_result)
+        epoch_record.update(valid_result)
+        epoch_records.append(epoch_record)
+
+        parameter_changes = parameter_delta(groups, before)
+        parameter_changes["epoch"] = epoch
+        parameter_records.append(parameter_changes)
+        gradient_records.append({
+            "epoch": epoch,
+            **{
+                key: value
+                for key, value in train_result.items()
+                if "grad_" in key or key == "all_trainable_grad_norm"
+            },
+        })
+
+        logger.info(
+            "[EPOCH] %03d | train=%.6f (sup=%.6f cons=%.6f) | "
+            "valid_mae=%.6f valid_rmse=%.6f | "
+            "grad(node/time/freq)=%.3e/%.3e/%.3e | "
+            "param_delta(node/time/freq)=%.3e/%.3e/%.3e | "
+            "freq_ratio=%.4f | seconds=%.2f",
+            epoch,
+            train_result["train_loss"],
+            train_result["train_supervised_loss"],
+            train_result["train_consistency_loss"],
+            valid_result["valid_mae"],
+            valid_result["valid_rmse"],
+            train_result.get("target_node_embedding_grad_norm", 0.0),
+            train_result.get("target_time_embedding_grad_norm", 0.0),
+            train_result.get("frequency_prompt_grad_norm", 0.0),
+            parameter_changes.get("target_node_embedding_delta_norm", 0.0),
+            parameter_changes.get("target_time_embedding_delta_norm", 0.0),
+            parameter_changes.get("frequency_prompt_delta_norm", 0.0),
+            train_result.get("freq_prompt_ratio", 0.0),
+            train_result["train_seconds"],
+        )
+
+        pd.DataFrame(epoch_records).to_csv(
+            os.path.join(run_dir, "epoch_metrics.csv"), index=False
+        )
+        pd.DataFrame(gradient_records).to_csv(
+            os.path.join(run_dir, "gradient_diagnostics.csv"), index=False
+        )
+        pd.DataFrame(parameter_records).to_csv(
+            os.path.join(run_dir, "parameter_updates.csv"), index=False
+        )
+        pd.DataFrame(valid_horizons).to_csv(
+            os.path.join(run_dir, "valid_horizon_metrics_epoch_{:03d}.csv".format(epoch)),
+            index=False,
+        )
+
+        current_valid_mae = valid_result["valid_mae"]
+        if current_valid_mae < best_valid_mae:
+            best_valid_mae = current_valid_mae
+            best_epoch = epoch
+            epochs_without_improvement = 0
+            checkpoint_path = os.path.join(run_dir, "best_model.pth")
+            torch.save({
+                "epoch": epoch,
+                "valid_mae": best_valid_mae,
+                "model_state_dict": model.state_dict(),
+                "optimizer_state_dict": optimizer.state_dict(),
+                "config": config,
+            }, checkpoint_path)
+            logger.info(
+                "[BEST_UPDATE] epoch=%d | valid_mae=%.6f | checkpoint=%s",
+                best_epoch,
+                best_valid_mae,
+                checkpoint_path,
+            )
+        else:
+            epochs_without_improvement += 1
+            logger.info(
+                "[EARLY_STOP_COUNTER] no_improvement=%d/%d",
+                epochs_without_improvement,
+                args.es_patience,
+            )
+
+        if epochs_without_improvement >= args.es_patience:
+            logger.info("[EARLY_STOP] stop at epoch=%d", epoch)
+            break
+
+    total_training_seconds = time.time() - training_start
+    checkpoint = torch.load(
+        os.path.join(run_dir, "best_model.pth"),
+        map_location=device,
+        weights_only=False,
+    )
+    model.load_state_dict(checkpoint["model_state_dict"])
+    logger.info(
+        "[TRAINING_FINISHED] best_epoch=%d | best_valid_mae=%.6f | "
+        "epochs=%d | total_seconds=%.2f",
+        best_epoch,
+        best_valid_mae,
+        len(epoch_records),
+        total_training_seconds,
+    )
+
+    # The test set is evaluated exactly once, after validation-based selection.
+    test_result, test_horizons = evaluate(
+        model, test_loader, scaler, device, args, "test", logger
+    )
+    pd.DataFrame(test_horizons).to_csv(
+        os.path.join(run_dir, "test_horizon_metrics.csv"), index=False
+    )
+    summary = {
+        "best_epoch": best_epoch,
+        "best_valid_mae": best_valid_mae,
+        "epochs_completed": len(epoch_records),
+        "total_training_seconds": total_training_seconds,
+        "test": test_result,
+        "config": config,
+        "checkpoint": os.path.join(run_dir, "best_model.pth"),
+    }
+    safe_json_dump(os.path.join(run_dir, "summary.json"), summary)
+    logger.info(
+        "[FINAL] best_epoch=%d | valid_mae=%.6f | test_mae=%.6f | "
+        "test_rmse=%.6f | test_mape=%.6f | test_wmape=%.6f",
+        best_epoch,
+        best_valid_mae,
+        test_result["test_mae"],
+        test_result["test_rmse"],
+        test_result["test_mape"],
+        test_result["test_wmape"],
+    )
+    logger.info("[ARTIFACTS] all logs and checkpoints saved under %s", run_dir)
+
+
+if __name__ == "__main__":
+    main()
