@@ -42,5 +42,23 @@
     "mape_tracked": true
   },
   "server_experiment_root": "/home/zhaozhiyuan/urbanpg_frequency_consistency_ft_20261201/iteration_04_history_conditioned_residual",
-  "local_log_root": "D:\\模型日志\\UrbanPG-Frequency-Consistency-FT-20261201\\iteration_04_history_conditioned_residual"
+  "local_log_root": "D:\\模型日志\\UrbanPG-Frequency-Consistency-FT-20261201\\iteration_04_history_conditioned_residual",
+  "run_status": "completed",
+  "completed_at": "2026-12-01T14:38:35+08:00",
+  "results": [
+    {
+      "variant": "history_adapter_only",
+      "best_epoch": 137,
+      "test_mae": 12.7670927,
+      "test_rmse": 21.4345493,
+      "test_mape_percent": 15.4344738
+    },
+    {
+      "variant": "frequency_history_adapter",
+      "best_epoch": 141,
+      "test_mae": 12.5832071,
+      "test_rmse": 21.2130566,
+      "test_mape_percent": 15.3093368
+    }
+  ]
 }
