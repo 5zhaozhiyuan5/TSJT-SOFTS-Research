@@ -1,18 +1,18 @@
-# UrbanPG Personalized Fine-tuning: Frequency Prompt + Pattern Consistency
+# UrbanPG Personalized Fine-tuning: Time-PEFT-inspired Prompt + FlashST-inspired Consistency
 
 This experiment is an additive target-city fine-tuning branch. It does not
 replace the UrbanPG general backbone or rewrite STCA.
 
 ## What is added
 
-1. **Frequency-aware temporal prompt** (personalized_ft.py,
-   FrequencyAwareTemporalPrompt): extracts target-history spectral features
+1. **Time-PEFT-inspired frequency-aware temporal prompt**
+   (personalized_ft.py, FrequencyAwareTemporalPrompt): extracts target-history spectral features
    (real/imaginary spectrum, normalized spectral entropy and energy), then
    generates a bounded residual added to the existing target temporal prompt.
    The initial residual scale is small. It is not a replacement for the
    calendar prompt.
 
-2. **Traffic-pattern-aware cross-view consistency**
+2. **FlashST-inspired traffic-pattern-aware cross-view consistency**
    (personalized_ft.py, traffic_pattern_aware_consistency_loss): makes a weak
    traffic-only view, keeps calendar features unchanged, and aligns the
    prompt-conditioned representations before the existing STCA. InfoNCE
@@ -78,8 +78,10 @@ Each run creates a separate directory with:
 
 Important diagnostics include frequency gate, spectral entropy/energy,
 frequency residual norm and residual-to-calendar-prompt ratio; consistency
-positive cosine, InfoNCE, negative-pattern ratio and valid-anchor ratio; and
-module-wise gradient/parameter changes. A small loss alone is not evidence
+positive cosine, InfoNCE, pattern-similarity statistics, excluded-pair ratio,
+negative-pattern ratio and valid-anchor ratio; augmentation magnitude; RPR
+replacement probabilities; gradient norms before/after clipping; and
+module-wise parameter changes. A small loss alone is not evidence
 that a new module is useful: inspect whether it receives gradients, updates
 its parameters, and changes the prompt representation.
 
