@@ -192,6 +192,7 @@ class RAMPTemporalPrompt(nn.Module):
         mode="ramp_full",
         topk=4,
         retrieval_temperature=0.2,
+        bank_exclusion_steps=None,
         alpha_init=0.05,
         initial_frequency_keep=0.82,
     ):
@@ -213,6 +214,14 @@ class RAMPTemporalPrompt(nn.Module):
         self.mode = self.MODES[mode]
         self.topk = int(topk)
         self.retrieval_temperature = float(retrieval_temperature)
+        self.bank_exclusion_steps = (
+            self.input_len if bank_exclusion_steps is None
+            else int(bank_exclusion_steps)
+        )
+        if self.bank_exclusion_steps < self.input_len:
+            raise ValueError(
+                "bank_exclusion_steps must be >= input_len to prevent overlapping-history retrieval."
+            )
         self.use_multiscale = self.mode in ("multiscale_lowrank", "ramp_full")
         self.use_retrieval = self.mode in ("retrieval_lowrank", "ramp_full")
         self.mode_bank = None
@@ -389,7 +398,7 @@ class RAMPTemporalPrompt(nn.Module):
             # Exclude all train windows sharing observed history timestamps.
             overlap = (
                 query_starts[:, None] - bank["starts"][None, :]
-            ).abs() < self.input_len
+            ).abs() < self.bank_exclusion_steps
             similarity = similarity.masked_fill(
                 overlap[:, None, :], -1e4
             )
