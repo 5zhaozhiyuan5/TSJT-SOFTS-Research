@@ -25,7 +25,7 @@
       "ema_personalization": true,
       "ema_decay": 0.99,
       "ema_update_frequency": "each_optimizer_step",
-      "status": "pending"
+      "status": "running"
     }
   ],
   "pretrained_checkpoint": "/home/zhaozhiyuan/urbanpg_fewshot_20261129/checkpoints/source_pretrain_seed6666_attempt3/best_model.pth",
@@ -45,12 +45,14 @@
   },
   "server_experiment_root": "/home/zhaozhiyuan/urbanpg_frequency_consistency_ft_20261201/iteration_07_personalization_ema",
   "local_log_root": "D:\\模型日志\\UrbanPG-Frequency-Consistency-FT-20261201\\iteration_07_personalization_ema",
-  "run_status": "candidate_pending_restart",
+  "run_status": "candidate_running",
   "duplicate_control_attempt": {
     "status": "stopped_as_duplicate",
+    "started_at": "2026-12-01T17:30:24+08:00",
+    "stopped_at": "2026-12-01T17:50:00+08:00",
     "stopped_at_epoch": 257,
     "has_final_metrics": false
   },
   "results": [],
-  "started_at": "2026-12-01T17:30:24+08:00"
+  "candidate_started_at": "2026-12-01T17:53:27+08:00"
 }
