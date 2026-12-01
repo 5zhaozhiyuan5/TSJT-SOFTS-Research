@@ -573,8 +573,9 @@ def train_one_epoch(
                     allocated,
                     peak,
                 )
+            # Persist every batch, even when console output is throttled.
+            batch_log.write(json.dumps(batch_record, ensure_ascii=False) + "\n")
             if should_log:
-                batch_log.write(json.dumps(batch_record, ensure_ascii=False) + "\n")
                 batch_log.flush()
 
     elapsed = time.time() - start_time
@@ -777,6 +778,7 @@ def main():
     epoch_records = []
     gradient_records = []
     parameter_records = []
+    valid_horizon_records = []
     best_valid_mae = float("inf")
     best_epoch = -1
     epochs_without_improvement = 0
@@ -851,9 +853,10 @@ def main():
         pd.DataFrame(parameter_records).to_csv(
             os.path.join(run_dir, "parameter_updates.csv"), index=False
         )
-        pd.DataFrame(valid_horizons).to_csv(
-            os.path.join(run_dir, "valid_horizon_metrics_epoch_{:03d}.csv".format(epoch)),
-            index=False,
+        for horizon_record in valid_horizons:
+            valid_horizon_records.append({"epoch": epoch, **horizon_record})
+        pd.DataFrame(valid_horizon_records).to_csv(
+            os.path.join(run_dir, "valid_horizon_metrics.csv"), index=False
         )
 
         current_valid_mae = valid_result["valid_mae"]
