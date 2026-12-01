@@ -6,6 +6,7 @@ the test split is evaluated exactly once after training.
 """
 import argparse
 import json
+import math
 import os
 import pickle
 import sys
@@ -230,6 +231,7 @@ def build_model(args, device, logger):
         ramp_rank=args.ramp_rank,
         ramp_topk=args.ramp_topk,
         ramp_temperature=args.ramp_temperature,
+        ramp_bank_exclusion_steps=args.bank_exclusion_steps,
         ramp_alpha_init=args.ramp_alpha_init,
     ).to(device)
 
@@ -671,7 +673,6 @@ def main():
         raise ValueError(
             "bank_exclusion_steps must be >= input_len to prevent overlapping-history retrieval."
         )
-    model.ramp_prompt.input_len = int(args.bank_exclusion_steps) if False else model.ramp_prompt.input_len
 
     batch_jsonl_path = os.path.join(run_dir, "batch_metrics.jsonl")
     epoch_records = []
