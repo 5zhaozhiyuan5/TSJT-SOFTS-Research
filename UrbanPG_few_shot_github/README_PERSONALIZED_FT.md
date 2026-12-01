@@ -21,7 +21,8 @@ replace the UrbanPG general backbone or rewrite STCA.
 
 3. **Diagnostic-rich runner** (train_fine_personalized.py): preserves the
    original train_fine.py, freezes the pretrained convolution/STCA/head,
-   trains only target node/time embeddings and enabled new parameters,
+   trains target node/time embeddings, the original RPR shared embedding, and
+   enabled new parameters,
    selects the checkpoint using validation MAE, and evaluates test once
    after training.
 
@@ -32,7 +33,7 @@ From UrbanPG_few_shot_github:
 ~~~bash
 python train_fine_personalized.py \
   --data CAD5_few_shot \
-  --pretrained_weights_path ./logs/<source_pretrain_run>/best_model.pth \
+  --pretrained_weights_path ./logs/PATH_TO_SOURCE_PRETRAIN_RUN/best_model.pth \
   --device cuda:0 \
   --seed 6666 \
   --save_dir ./logs/urbanpg_personalized_cad5_seed6666
@@ -69,7 +70,8 @@ Each run creates a separate directory with:
 - gradient_diagnostics.csv: per-epoch gradient norms, missing/zero gradients,
   and non-finite-gradient counters by parameter group.
 - parameter_updates.csv: per-epoch parameter delta norms and relative changes
-  for target node embeddings, target time embeddings, and frequency prompt.
+  for target node embeddings, target time embeddings, the RPR shared embedding,
+  and frequency prompt.
 - valid_horizon_metrics.csv: validation MAE/RMSE/MAPE/WMAPE for every horizon
   and epoch.
 - test_horizon_metrics.csv: final test metrics for every horizon.
@@ -80,8 +82,8 @@ Important diagnostics include frequency gate, spectral entropy/energy,
 frequency residual norm and residual-to-calendar-prompt ratio; consistency
 positive cosine, InfoNCE, pattern-similarity statistics, excluded-pair ratio,
 negative-pattern ratio and valid-anchor ratio; augmentation magnitude; RPR
-replacement probabilities; gradient norms before/after clipping; and
-module-wise parameter changes. A small loss alone is not evidence
+replacement probabilities and shared-embedding updates; gradient norms
+before/after clipping; and module-wise parameter changes. A small loss alone is not evidence
 that a new module is useful: inspect whether it receives gradients, updates
 its parameters, and changes the prompt representation.
 
