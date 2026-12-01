@@ -63,7 +63,11 @@ class UrbanPGPersonalizedFT(UrbanPG):
 
         diagnostics = None
         if self.freq_prompt is not None:
+            calendar_norm = temporal_prompt.detach().float().square().mean().sqrt()
             delta, diagnostics = self.freq_prompt(x[..., 0])
+            delta_norm = delta.detach().float().square().mean().sqrt()
+            diagnostics["calendar_prompt_norm"] = calendar_norm
+            diagnostics["freq_prompt_ratio"] = delta_norm / (calendar_norm + 1e-8)
             temporal_prompt = temporal_prompt + delta
         return temporal_prompt, diagnostics
 
@@ -73,10 +77,10 @@ class UrbanPGPersonalizedFT(UrbanPG):
                 self.node_emb.permute(1, 0), training
             ).permute(1, 0)
         else:
-            if node_emb_override.shape != self.node_emb.permute(1, 0).shape:
+            if node_emb_override.shape != self.node_emb.shape:
                 raise ValueError(
-                    "node_emb_override must have shape [D, N], got {}".format(
-                        tuple(node_emb_override.shape)
+                    "node_emb_override must have shape [D, N]={}, got {}".format(
+                        tuple(self.node_emb.shape), tuple(node_emb_override.shape)
                     )
                 )
             node_embedding_base = node_emb_override
