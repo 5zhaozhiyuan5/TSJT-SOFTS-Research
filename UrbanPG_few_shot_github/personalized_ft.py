@@ -331,6 +331,9 @@ class HistoryConditionedResidualAdapter(nn.Module):
         hidden_dim=32,
         max_correction=0.25,
         initial_gate=0.2,
+        dynamic_gate=False,
+        dynamic_gate_hidden_dim=16,
+        dynamic_gate_logit_bound=0.5,
     ):
         super().__init__()
         if int(num_nodes) <= 0 or int(output_len) <= 0:
@@ -346,6 +349,7 @@ class HistoryConditionedResidualAdapter(nn.Module):
         self.input_len = int(input_len)
         self.output_len = int(output_len)
         self.max_correction = float(max_correction)
+        self.dynamic_gate_logit_bound = float(dynamic_gate_logit_bound)
         self.correction_mlp = nn.Sequential(
             nn.Linear(5, int(hidden_dim)),
             nn.GELU(),
@@ -357,6 +361,20 @@ class HistoryConditionedResidualAdapter(nn.Module):
         self.node_gate_logits = nn.Parameter(
             torch.full((1, 1, self.num_nodes, 1), gate_logit)
         )
+        self.dynamic_gate_mlp = (
+            nn.Sequential(
+                nn.Linear(5, int(dynamic_gate_hidden_dim)),
+                nn.GELU(),
+                nn.Linear(int(dynamic_gate_hidden_dim), self.output_len),
+            )
+            if dynamic_gate
+            else None
+        )
+        if self.dynamic_gate_mlp is not None:
+            # Start from the existing static per-node gate, then learn bounded
+            # per-window and per-horizon deviations from it.
+            nn.init.zeros_(self.dynamic_gate_mlp[-1].weight)
+            nn.init.zeros_(self.dynamic_gate_mlp[-1].bias)
 
     def history_features(self, traffic):
         if traffic.ndim != 3 or traffic.shape[1] != self.input_len:
@@ -390,7 +408,14 @@ class HistoryConditionedResidualAdapter(nn.Module):
     def forward(self, traffic):
         features = self.history_features(traffic)
         raw_correction = self.correction_mlp(features)
-        node_gate = torch.sigmoid(self.node_gate_logits)
+        gate_delta = None
+        if self.dynamic_gate_mlp is not None:
+            gate_delta = self.dynamic_gate_logit_bound * torch.tanh(
+                self.dynamic_gate_mlp(features)
+            ).transpose(1, 2).unsqueeze(-1)
+            node_gate = torch.sigmoid(self.node_gate_logits + gate_delta)
+        else:
+            node_gate = torch.sigmoid(self.node_gate_logits)
         correction = (
             self.max_correction
             * torch.tanh(raw_correction).transpose(1, 2).unsqueeze(-1)
@@ -398,8 +423,14 @@ class HistoryConditionedResidualAdapter(nn.Module):
         )
         diagnostics = {
             "history_adapter_gate_mean": node_gate.detach().mean(),
+            "history_adapter_gate_std": node_gate.detach().std(unbiased=False),
             "history_adapter_delta_abs_mean": correction.detach().abs().mean(),
             "history_adapter_delta_max_abs": correction.detach().abs().max(),
+            "history_adapter_gate_delta_abs_mean": (
+                gate_delta.detach().abs().mean()
+                if gate_delta is not None
+                else correction.new_zeros(())
+            ),
         }
         return correction, diagnostics
 

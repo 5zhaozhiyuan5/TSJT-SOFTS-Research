@@ -36,6 +36,7 @@ class UrbanPGPersonalizedFT(UrbanPG):
         use_output_calibration=False,
         use_history_adapter=False,
         history_adapter_hidden_dim=32,
+        history_adapter_dynamic_gate=False,
         use_regression_lora=False,
         regression_lora_rank=4,
         regression_lora_alpha=4.0,
@@ -70,6 +71,7 @@ class UrbanPGPersonalizedFT(UrbanPG):
                 input_len=input_len,
                 output_len=output_len,
                 hidden_dim=history_adapter_hidden_dim,
+                dynamic_gate=history_adapter_dynamic_gate,
             )
             if use_history_adapter
             else None

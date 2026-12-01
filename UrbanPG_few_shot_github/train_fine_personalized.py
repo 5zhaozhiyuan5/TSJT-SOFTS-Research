@@ -60,6 +60,7 @@ def parse_args():
     parser.add_argument("--use_output_calibration", action="store_true")
     parser.add_argument("--use_history_adapter", action="store_true")
     parser.add_argument("--history_adapter_hidden_dim", type=int, default=32)
+    parser.add_argument("--history_adapter_dynamic_gate", action="store_true")
     parser.add_argument("--use_regression_lora", action="store_true")
     parser.add_argument("--regression_lora_rank", type=int, default=4)
     parser.add_argument("--regression_lora_alpha", type=float, default=4.0)
@@ -479,6 +480,7 @@ def build_model(args, device, logger):
         use_output_calibration=args.use_output_calibration,
         use_history_adapter=args.use_history_adapter,
         history_adapter_hidden_dim=args.history_adapter_hidden_dim,
+        history_adapter_dynamic_gate=args.history_adapter_dynamic_gate,
         use_regression_lora=args.use_regression_lora,
         regression_lora_rank=args.regression_lora_rank,
         regression_lora_alpha=args.regression_lora_alpha,
@@ -530,9 +532,11 @@ def build_model(args, device, logger):
         )
     if model.history_adapter is not None:
         logger.info(
-            "[HISTORY_ADAPTER_TRAINABLE] params=%d | hidden_dim=%d | max_correction=%g",
+            "[HISTORY_ADAPTER_TRAINABLE] params=%d | hidden_dim=%d | "
+            "dynamic_gate=%s | max_correction=%g",
             sum(param.numel() for param in model.history_adapter.parameters()),
             args.history_adapter_hidden_dim,
+            args.history_adapter_dynamic_gate,
             model.history_adapter.max_correction,
         )
     if model.regression_lora is not None:
@@ -1306,6 +1310,7 @@ def main():
         "revin_adapter_enabled": args.use_revin_adapter,
         "output_calibration_enabled": args.use_output_calibration,
         "history_adapter_enabled": args.use_history_adapter,
+        "history_adapter_dynamic_gate_enabled": args.history_adapter_dynamic_gate,
         "regression_lora_enabled": args.use_regression_lora,
         "ema_personalization_enabled": args.ema_personalization,
         "ema_decay": args.ema_decay,
@@ -1400,10 +1405,12 @@ def main():
     )
     logger.info(
         "[HISTORY_ADAPTER_CONFIG] enabled=%s | features=last,recent_mean,slope,acceleration,std | "
-        "hidden_dim=%d | max_correction=0.25 | initial_node_gate=0.2 | "
+        "hidden_dim=%d | dynamic_gate=%s | gate_logit_bound=0.5 | "
+        "max_correction=0.25 | initial_node_gate=0.2 | "
         "l2=%g | horizon_smoothness=%g",
         args.use_history_adapter,
         args.history_adapter_hidden_dim,
+        args.history_adapter_dynamic_gate,
         args.history_adapter_l2,
         args.history_adapter_horizon_smoothness,
     )
@@ -1491,7 +1498,8 @@ def main():
             "freq_ratio=%.4f | revin_grad=%.3e revin_delta=%.3e "
             "revin_scale=%.4f | cal_grad=%.3e cal_delta=%.3e "
             "cal_scale=%.4f | hist_grad=%.3e hist_delta=%.3e "
-            "hist_correction=%.3e hist_gate=%.3f | "
+            "hist_correction=%.3e hist_gate=%.3f hist_gate_std=%.3f "
+            "hist_gate_delta=%.3e | "
             "lora_grad=%.3e lora_delta=%.3e lora_correction=%.3e | seconds=%.2f",
             epoch,
             train_result["train_loss"],
@@ -1527,6 +1535,8 @@ def main():
             parameter_changes.get("history_adapter_delta_norm", 0.0),
             train_result.get("history_adapter_delta_abs_mean", 0.0),
             train_result.get("history_adapter_gate_mean", 0.0),
+            train_result.get("history_adapter_gate_std", 0.0),
+            train_result.get("history_adapter_gate_delta_abs_mean", 0.0),
             train_result.get("regression_lora_grad_norm", 0.0),
             parameter_changes.get("regression_lora_delta_norm", 0.0),
             train_result.get("regression_lora_delta_abs_mean", 0.0),
