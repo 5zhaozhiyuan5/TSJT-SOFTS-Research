@@ -23,7 +23,16 @@ class TrafficFlowDataset(Dataset):
         sample = torch.from_numpy(self.dataset_data[idx]).float(), torch.from_numpy(self.dataset_labels[idx]).float()
         return sample
     
-def load_data_with_dataloader(dataset_dir, batch_size, input_len, output_len, valid_batch_size=None, test_batch_size=None):
+def load_data_with_dataloader(
+    dataset_dir,
+    batch_size,
+    input_len,
+    output_len,
+    valid_batch_size=None,
+    test_batch_size=None,
+    train_generator=None,
+    num_workers=4,
+):
     with open(os.path.join(dataset_dir, "data_in_{0}_out_{1}.pkl").format(input_len, output_len), "rb") as f:
         data_file = pickle.load(f)
     with open(os.path.join(dataset_dir, "index_in_{0}_out_{1}.pkl").format(input_len, output_len), "rb") as f:
@@ -43,9 +52,25 @@ def load_data_with_dataloader(dataset_dir, batch_size, input_len, output_len, va
     test_dataset = TrafficFlowDataset(data_processed, index, 'test')
     
     # 创建 DataLoader
-    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True,num_workers=4)
-    valid_loader = DataLoader(valid_dataset, batch_size=valid_batch_size or batch_size, shuffle=False,num_workers=4)
-    test_loader = DataLoader(test_dataset, batch_size=test_batch_size or batch_size, shuffle=False,num_workers=4)
+    train_loader = DataLoader(
+        train_dataset,
+        batch_size=batch_size,
+        shuffle=True,
+        num_workers=num_workers,
+        generator=train_generator,
+    )
+    valid_loader = DataLoader(
+        valid_dataset,
+        batch_size=valid_batch_size or batch_size,
+        shuffle=False,
+        num_workers=num_workers,
+    )
+    test_loader = DataLoader(
+        test_dataset,
+        batch_size=test_batch_size or batch_size,
+        shuffle=False,
+        num_workers=num_workers,
+    )
     
     return train_loader, valid_loader, test_loader, scaler
 
